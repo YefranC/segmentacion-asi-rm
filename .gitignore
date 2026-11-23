@@ -1,0 +1,24 @@
+# entorno
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# datos descargables (se obtienen con scripts/01_download_data.py)
+data/raw/*.raw
+data/volumes/
+data/nifti/
+data/cache/
+data/masks_sam/*_prob.npz
+data/masks_medsam/*_prob.npz
+
+# pesos intermedios de la validación cruzada (los de la app sí se versionan)
+results/cv/*/fold*/best.pt
+# probabilidades de prueba que ningún script reutiliza (las de 25d sí: figuras y análisis de umbral)
+results/cv/2d/pred_*.npz
+results/cv/25d_scratch/pred_*.npz
+results/final/
+results/logs/
+
+# temporales de Office
+~$*

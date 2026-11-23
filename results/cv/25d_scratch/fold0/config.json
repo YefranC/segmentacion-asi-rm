@@ -1,0 +1,20 @@
+{
+ "mode":"2.5d",
+ "encoder":"resnet18",
+ "pretrained":false,
+ "size":256,
+ "epochs":30,
+ "patience":8,
+ "lr":0.0005,
+ "weight_decay":0.0001,
+ "batch_size":8,
+ "seed":42,
+ "threads":12,
+ "decoder_channels":[
+  128,
+  64,
+  32,
+  16,
+  16
+ ]
+}

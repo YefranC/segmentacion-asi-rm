@@ -1,0 +1,28 @@
+train=[np.str_('SIJ_2'), np.str_('SIJ_3'), np.str_('SIJ_7'), np.str_('SIJ_8'), np.str_('SIJ_9')] val=[np.str_('SIJ_4')] test=[np.str_('SIJ_1'), np.str_('SIJ_5'), np.str_('SIJ_6')]
+epoch=1 train_loss=0.8929 lr=0.0005 val_bce=0.7055 val_dice=0.0494 seg=40.9000
+epoch=2 train_loss=0.7494 lr=0.0005 val_bce=0.5620 val_dice=0.3670 seg=40.6000
+epoch=3 train_loss=0.6833 lr=0.0005 val_bce=0.4556 val_dice=0.3536 seg=39.0000
+epoch=4 train_loss=0.6308 lr=0.0005 val_bce=0.3237 val_dice=0.5024 seg=37.3000
+epoch=5 train_loss=0.5887 lr=0.0005 val_bce=0.2589 val_dice=0.5833 seg=38.1000
+epoch=6 train_loss=0.5512 lr=0.0005 val_bce=0.2238 val_dice=0.5612 seg=37.7000
+epoch=7 train_loss=0.5240 lr=0.0005 val_bce=0.1856 val_dice=0.5759 seg=39.4000
+epoch=8 train_loss=0.4912 lr=0.0005 val_bce=0.1627 val_dice=0.6020 seg=36.8000
+epoch=9 train_loss=0.4610 lr=0.0005 val_bce=0.1506 val_dice=0.5518 seg=38.6000
+epoch=10 train_loss=0.4335 lr=0.0005 val_bce=0.1318 val_dice=0.5207 seg=36.4000
+epoch=11 train_loss=0.4062 lr=0.0005 val_bce=0.1206 val_dice=0.6000 seg=42.2000
+epoch=12 train_loss=0.3723 lr=0.0005 val_bce=0.1144 val_dice=0.5120 seg=36.0000
+epoch=13 train_loss=0.3562 lr=0.0005 val_bce=0.0887 val_dice=0.4134 seg=35.1000
+epoch=14 train_loss=0.3376 lr=0.0003 val_bce=0.0921 val_dice=0.6196 seg=36.1000
+epoch=15 train_loss=0.3077 lr=0.0003 val_bce=0.0724 val_dice=0.6735 seg=37.5000
+epoch=16 train_loss=0.2784 lr=0.0003 val_bce=0.0722 val_dice=0.6374 seg=32.0000
+epoch=17 train_loss=0.2685 lr=0.0003 val_bce=0.0769 val_dice=0.6116 seg=35.5000
+epoch=18 train_loss=0.2423 lr=0.0003 val_bce=0.0847 val_dice=0.5267 seg=33.9000
+epoch=19 train_loss=0.2322 lr=0.0003 val_bce=0.0814 val_dice=0.5063 seg=34.4000
+epoch=20 train_loss=0.2245 lr=0.0003 val_bce=0.0819 val_dice=0.5523 seg=33.5000
+epoch=21 train_loss=0.2086 lr=0.0001 val_bce=0.0626 val_dice=0.6278 seg=34.3000
+epoch=22 train_loss=0.1965 lr=0.0001 val_bce=0.0744 val_dice=0.5857 seg=34.8000
+epoch=23 train_loss=0.1830 lr=0.0001 val_bce=0.0797 val_dice=0.5692 seg=35.8000
+early stopping en la época 23 (mejor época 15, Dice val 0.6735)
+test SIJ_1: Dice=0.7034 (post 0.7034)
+test SIJ_5: Dice=0.6193 (post 0.6193)
+test SIJ_6: Dice=0.6795 (post 0.6795)

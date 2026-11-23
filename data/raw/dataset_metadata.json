@@ -1,0 +1,512 @@
+{
+ "id": "425fcppvkn",
+ "doi": {
+  "id": "10.17632/425fcppvkn.1",
+  "status": "allocated",
+  "prefix": "10.17632"
+ },
+ "name": "Knee and sacroiliac joints MRI scans",
+ "description": "A data set consisting of MRI scans collections used for analysis of possibility to use superpixels to improve medical images annotations reliability. It contains 6 3D images of knee joint of patients with rheumatoid arthritis (before and after contrast administration) and 9 3D images of sacroiliac joints of patients with sacroiliitis in the course of axial spondyloarthritis. All images are in .raw format (big-endian, 16-bit per pixel) and the name of file codes image dimensions: type_patientNo_width_height_slicesNo_bytesPerPixel_.raw",
+ "version": 1,
+ "contributors": [
+  {
+   "profile_id": "86528ad3-4ede-311a-a7a3-70e5fb208964",
+   "first_name": "Daniel",
+   "last_name": "Gut"
+  }
+ ],
+ "files": [
+  {
+   "filename": "KNEE_1_448_448_33_2_.raw",
+   "id": "8a5719c9-33c4-4f5d-93fe-3c81d3866d72",
+   "folder_id": "705db318-6857-4a47-ab8f-5a14d94d2144",
+   "content_details": {
+    "id": "0c72aeaf-4932-49b8-9255-d51bfc32b084",
+    "sha256_hash": "a6a683bee19a1f9bf872cf212d8849b239cf830867e2525cc1ab69568205943d",
+    "content_type": "application/octet-stream",
+    "size": 13246464,
+    "created_date": "2022-09-19T16:01:18.238Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/8a5719c9-33c4-4f5d-93fe-3c81d3866d72/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/8a5719c9-33c4-4f5d-93fe-3c81d3866d72/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232656513Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 13246464,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_1_448_448_33_2_.raw",
+   "id": "f6907edb-fd6f-4b20-ab11-19adf178a76e",
+   "folder_id": "569b3139-0930-4326-9f6d-71f586a53718",
+   "content_details": {
+    "id": "f9f33fcd-3363-45e2-9da0-45c3a386f8ae",
+    "sha256_hash": "8571c3e501e5d022bc0a16f13a07e49283f84fb2862eac7b056c7a22fdc79aed",
+    "content_type": "application/octet-stream",
+    "size": 13246464,
+    "created_date": "2022-09-19T16:01:32.491Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/f6907edb-fd6f-4b20-ab11-19adf178a76e/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/f6907edb-fd6f-4b20-ab11-19adf178a76e/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232674543Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 13246464,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_2_448_448_37_2_.raw",
+   "id": "39dc4af7-9d34-4135-93ff-4441390012ed",
+   "folder_id": "569b3139-0930-4326-9f6d-71f586a53718",
+   "content_details": {
+    "id": "6df5ad5f-65c9-4ea5-9501-6e68dfab184e",
+    "sha256_hash": "50149ac6fbff3e10475475af141bf7414e4aae64a583fb432b8b4b42a089eacc",
+    "content_type": "application/octet-stream",
+    "size": 14852096,
+    "created_date": "2022-09-19T16:01:33.665Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/39dc4af7-9d34-4135-93ff-4441390012ed/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/39dc4af7-9d34-4135-93ff-4441390012ed/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232682143Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 14852096,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_2_448_448_37_2_.raw",
+   "id": "9a5f4bea-a6ed-43a8-8f73-4506c947c7d8",
+   "folder_id": "705db318-6857-4a47-ab8f-5a14d94d2144",
+   "content_details": {
+    "id": "2a896252-bfcc-4308-9c8e-3adc614fab58",
+    "sha256_hash": "ff09943d50e50d4cd1c26f2bff8f9b065f295cc226c0a1cb7e9689220d8d9ad9",
+    "content_type": "application/octet-stream",
+    "size": 14852096,
+    "created_date": "2022-09-19T16:01:18.932Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/9a5f4bea-a6ed-43a8-8f73-4506c947c7d8/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/9a5f4bea-a6ed-43a8-8f73-4506c947c7d8/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232689403Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 14852096,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_3_448_448_27_2_.raw",
+   "id": "8038cdb0-4ab8-4113-bbc5-d480b37e77f3",
+   "folder_id": "569b3139-0930-4326-9f6d-71f586a53718",
+   "content_details": {
+    "id": "1ac8fd33-9540-4ade-b5dd-707223cf438f",
+    "sha256_hash": "2c40c1ad74751036f1bd7066bba39e1575cfd83696d43fcea9b17641654e3521",
+    "content_type": "application/octet-stream",
+    "size": 10838016,
+    "created_date": "2022-09-19T16:01:23.332Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/8038cdb0-4ab8-4113-bbc5-d480b37e77f3/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/8038cdb0-4ab8-4113-bbc5-d480b37e77f3/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232696413Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 10838016,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_3_448_448_27_2_.raw",
+   "id": "fb9a3a3f-5d42-4a04-a054-fa6c8b7a8821",
+   "folder_id": "705db318-6857-4a47-ab8f-5a14d94d2144",
+   "content_details": {
+    "id": "0fdc90e1-2114-4dd4-ad0e-41632e78304f",
+    "sha256_hash": "0963b77134243147f495529b63780607243a6e73b7860c65d32e07800e2b668b",
+    "content_type": "application/octet-stream",
+    "size": 10838016,
+    "created_date": "2022-09-19T16:01:17.049Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/fb9a3a3f-5d42-4a04-a054-fa6c8b7a8821/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/fb9a3a3f-5d42-4a04-a054-fa6c8b7a8821/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232703163Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 10838016,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_4_448_448_35_2_.raw",
+   "id": "ba65270c-3f8e-49a3-adcc-4ede3215919b",
+   "folder_id": "705db318-6857-4a47-ab8f-5a14d94d2144",
+   "content_details": {
+    "id": "4c9d1c48-565a-4b25-b56d-2a5620d5edb6",
+    "sha256_hash": "f8fc5c2d8c52d691d9139bcb0e4b2a416b07399bfef247bde3475db8e145bb5d",
+    "content_type": "application/octet-stream",
+    "size": 14049280,
+    "created_date": "2022-09-19T16:01:18.729Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/ba65270c-3f8e-49a3-adcc-4ede3215919b/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/ba65270c-3f8e-49a3-adcc-4ede3215919b/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232710134Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 14049280,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_4_448_448_35_2_.raw",
+   "id": "ec5b8f70-294b-4c84-944c-6e75cd133d2e",
+   "folder_id": "569b3139-0930-4326-9f6d-71f586a53718",
+   "content_details": {
+    "id": "2cac9645-f2c4-4132-b8f0-9b01f67d18e5",
+    "sha256_hash": "598a5d0fa02ce8d157760c1fd0ceaf7c72c7d3b7a0593721a895b7c6f7a5305e",
+    "content_type": "application/octet-stream",
+    "size": 14049280,
+    "created_date": "2022-09-19T16:01:25.63Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/ec5b8f70-294b-4c84-944c-6e75cd133d2e/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/ec5b8f70-294b-4c84-944c-6e75cd133d2e/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232717004Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 14049280,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_5_448_448_34_2_.raw",
+   "id": "5d817010-5877-4b4f-94a7-beaba7d99397",
+   "folder_id": "705db318-6857-4a47-ab8f-5a14d94d2144",
+   "content_details": {
+    "id": "355f5f80-b1c1-4145-8dd1-46177dfe2bfb",
+    "sha256_hash": "b00fe35b85b1789e135cdd1c58b780f84112cf455bbeebc51838a1e0c896ffc3",
+    "content_type": "application/octet-stream",
+    "size": 13647872,
+    "created_date": "2022-09-19T16:01:18.561Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/5d817010-5877-4b4f-94a7-beaba7d99397/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/5d817010-5877-4b4f-94a7-beaba7d99397/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232723754Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 13647872,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_5_448_448_34_2_.raw",
+   "id": "4ff0ed15-8570-4369-bf03-d5a0153ca152",
+   "folder_id": "569b3139-0930-4326-9f6d-71f586a53718",
+   "content_details": {
+    "id": "f60d1495-8f67-4f0e-a24e-b8a748787388",
+    "sha256_hash": "8c389500ec9ede84b53fa2e74a4c27bd424692d0dd5c1ea930a5fbbe188da79b",
+    "content_type": "application/octet-stream",
+    "size": 13647872,
+    "created_date": "2022-09-19T16:01:18.505Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/4ff0ed15-8570-4369-bf03-d5a0153ca152/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/4ff0ed15-8570-4369-bf03-d5a0153ca152/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232730534Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 13647872,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_6_448_448_39_2_.raw",
+   "id": "4295e160-95b1-453f-a4a6-7edb07b48e2b",
+   "folder_id": "705db318-6857-4a47-ab8f-5a14d94d2144",
+   "content_details": {
+    "id": "90c867b7-4d9a-474a-9ec3-e89e56c8c744",
+    "sha256_hash": "fd9fc2fa1e434056c8f2db371987a92f3fc65959ca789120f7fcea2e90717e6f",
+    "content_type": "application/octet-stream",
+    "size": 15654912,
+    "created_date": "2022-09-19T16:01:19.121Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/4295e160-95b1-453f-a4a6-7edb07b48e2b/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/4295e160-95b1-453f-a4a6-7edb07b48e2b/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232737414Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 15654912,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "KNEE_6_448_448_39_2_.raw",
+   "id": "5846644a-ccd1-4a18-849c-db7c1067d18b",
+   "folder_id": "569b3139-0930-4326-9f6d-71f586a53718",
+   "content_details": {
+    "id": "bb6615c0-fa55-4c01-b7b4-378d42f52ccc",
+    "sha256_hash": "0f3cbe3e98e901d69f5cff703a415d5d613a3c0c26c2ca8d2c05fa0faa0984f8",
+    "content_type": "application/octet-stream",
+    "size": 15654912,
+    "created_date": "2022-09-19T16:01:34.186Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/5846644a-ccd1-4a18-849c-db7c1067d18b/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/5846644a-ccd1-4a18-849c-db7c1067d18b/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232744224Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 15654912,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_1_400_400_18_2_.raw",
+   "id": "48ce59ac-4906-48d1-a679-cf50dcf9c721",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "4836d7e1-6078-4960-84e4-2cea3af1a507",
+    "sha256_hash": "09fd393e12c4d3446b44d142dc1ffbed86106a4b900f90fe5098e2dfd5ce4510",
+    "content_type": "application/octet-stream",
+    "size": 5760000,
+    "created_date": "2022-09-19T16:01:22.49Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/48ce59ac-4906-48d1-a679-cf50dcf9c721/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/48ce59ac-4906-48d1-a679-cf50dcf9c721/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232751094Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 5760000,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_2_400_400_24_2_.raw",
+   "id": "2eb6eb2e-cc01-49c3-a5be-396b159dd7e3",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "b8b07ba9-bdeb-4090-93bc-d547ef679f99",
+    "sha256_hash": "c82748f2aa2ec90f0e7aa55b4332677b21a7fb341d5d9173e910d245df16de33",
+    "content_type": "application/octet-stream",
+    "size": 7680000,
+    "created_date": "2022-09-19T16:01:26.357Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/2eb6eb2e-cc01-49c3-a5be-396b159dd7e3/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/2eb6eb2e-cc01-49c3-a5be-396b159dd7e3/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232757804Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 7680000,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_3_400_400_18_2_.raw",
+   "id": "24bd78fa-29fb-4091-b3ca-3587c0e9f86d",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "b30dd8e8-f35a-4d47-afb3-ead750f0b3b9",
+    "sha256_hash": "d315eaa493de8515f77c03680bd6ef6330a469f76d285677d97f4ee97ad26afd",
+    "content_type": "application/octet-stream",
+    "size": 5760000,
+    "created_date": "2022-09-19T16:01:25.654Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/24bd78fa-29fb-4091-b3ca-3587c0e9f86d/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/24bd78fa-29fb-4091-b3ca-3587c0e9f86d/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232765074Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 5760000,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_4_400_400_20_2_.raw",
+   "id": "bf6f5b7e-6d09-48fc-bc3c-b69f43f37cff",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "957ad01b-d81a-4a58-9d50-83034f162b26",
+    "sha256_hash": "7b4bf7870cd0a68392f0cade5033d75094fd88513068c8482f813e63517c6d0e",
+    "content_type": "application/octet-stream",
+    "size": 6400000,
+    "created_date": "2022-09-19T16:01:23.39Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/bf6f5b7e-6d09-48fc-bc3c-b69f43f37cff/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/bf6f5b7e-6d09-48fc-bc3c-b69f43f37cff/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232772074Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 6400000,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_5_400_400_23_2_.raw",
+   "id": "bf03095a-30e6-4866-a00e-d98407cdbc1c",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "a0efc1a9-cc70-467e-83a9-93467dd834c6",
+    "sha256_hash": "466e8520ea087d2249d41804712629fce3544eea91765ffb2a33f7c87281ea08",
+    "content_type": "application/octet-stream",
+    "size": 7360000,
+    "created_date": "2022-09-19T16:01:26.037Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/bf03095a-30e6-4866-a00e-d98407cdbc1c/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/bf03095a-30e6-4866-a00e-d98407cdbc1c/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232778644Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 7360000,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_6_400_400_20_2_.raw",
+   "id": "b8347ec9-b7e7-46c8-b25c-080f6bf6c8e6",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "ebb1d50c-8dc6-4639-93e4-bb86d646ee94",
+    "sha256_hash": "b38485d5fdcdfd18a9fd482875f7848b5fdfcbc5ef13e908bedba363f52df1ec",
+    "content_type": "application/octet-stream",
+    "size": 6400000,
+    "created_date": "2022-09-19T16:01:26.218Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/b8347ec9-b7e7-46c8-b25c-080f6bf6c8e6/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/b8347ec9-b7e7-46c8-b25c-080f6bf6c8e6/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232785434Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 6400000,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_7_400_400_18_2_.raw",
+   "id": "00a164b9-463a-40df-b233-48fb1d3fd5f7",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "fb22e039-2429-4bd4-b4f8-003a4f13dab1",
+    "sha256_hash": "2998f27625b500a0bba07e6dcf1d7f464e3a02ad44d06b2ee53567128163503c",
+    "content_type": "application/octet-stream",
+    "size": 5760000,
+    "created_date": "2022-09-19T16:01:23.202Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/00a164b9-463a-40df-b233-48fb1d3fd5f7/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/00a164b9-463a-40df-b233-48fb1d3fd5f7/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232792214Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 5760000,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_8_400_400_18_2_.raw",
+   "id": "fefd7867-eb4a-46ab-b700-cd0aee1ce6ac",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "6679d7e9-a952-48e5-9cba-2aff4feea384",
+    "sha256_hash": "8a1de0e875927af8cba51df592b8c16b42fcf6f4b50f54727b98c242efcd739b",
+    "content_type": "application/octet-stream",
+    "size": 5760000,
+    "created_date": "2022-09-19T16:01:22.648Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/fefd7867-eb4a-46ab-b700-cd0aee1ce6ac/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/fefd7867-eb4a-46ab-b700-cd0aee1ce6ac/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232798955Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 5760000,
+   "status": "COMPLETED"
+  },
+  {
+   "filename": "SIJ_9_400_400_22_2_.raw",
+   "id": "f20c583a-cb01-4be8-8de5-43ce08729137",
+   "folder_id": "843dd9ad-682f-43b5-9977-aafcddb7634c",
+   "content_details": {
+    "id": "a7ab97fd-9d5a-4961-b8c0-dc6a663f9df2",
+    "sha256_hash": "27b1c3935e8c5a4add080d7dc5b8b730732b8113d2625aac2fd602eb73dd1c99",
+    "content_type": "application/octet-stream",
+    "size": 7040000,
+    "created_date": "2022-09-19T16:01:23.475Z",
+    "download_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/f20c583a-cb01-4be8-8de5-43ce08729137/file_downloaded",
+    "view_url": "https://data.mendeley.com/public-files/datasets/425fcppvkn/files/f20c583a-cb01-4be8-8de5-43ce08729137/file_viewed",
+    "download_expiry_time": "2126-11-18T21:04:53.232805685Z"
+   },
+   "metrics": {
+    "downloads": 0,
+    "previews": 0
+   },
+   "size": 7040000,
+   "status": "COMPLETED"
+  }
+ ],
+ "versions": [
+  {
+   "version": 1,
+   "available": true,
+   "publish_date": "2022-09-21T20:34:02.078Z"
+  }
+ ],
+ "articles": [],
+ "categories": [
+  {
+   "id": "data.elsevier.com/vocabulary/OmniScience/Concept-190293643",
+   "label": "Medical Imaging"
+  }
+ ],
+ "institutions": [],
+ "metrics": {
+  "views": 0,
+  "file_downloads": 0,
+  "file_previews": 0
+ },
+ "available": true,
+ "size": 222497280,
+ "owner": {
+  "profile_id": "86528ad3-4ede-311a-a7a3-70e5fb208964",
+  "first_name": "Daniel",
+  "last_name": "Gut"
+ },
+ "channel": "WEB",
+ "owner_id": "86528ad3-4ede-311a-a7a3-70e5fb208964",
+ "publish_date": "2022-09-21T20:34:02.078Z",
+ "data_licence": {
+  "id": "01d9c749-3c4d-4431-9df3-620b2dcfe144",
+  "description": "You can share, copy and modify this dataset so long as you give appropriate credit, provide a link to the CC BY license, and indicate if changes were made, but you may not do so in a way that suggests the rights holder has endorsed you or your use of the dataset. Note that further permission may be required for any content within the dataset that is identified as belonging to a third party.",
+  "url": "http://creativecommons.org/licenses/by/4.0",
+  "category": "Creative",
+  "short_name": "CC BY 4.0",
+  "full_name": "Creative Commons Attribution 4.0 International"
+ },
+ "related_links": [],
+ "funders": [],
+ "customer_id": "7377952c-6404-4428-bbfc-77242cfc301e",
+ "modified_on": "2022-09-19T16:26:44.598Z",
+ "created_on": "2022-09-19T16:00:21.069Z",
+ "confidential": false,
+ "links": {
+  "view": "https://data.mendeley.com/datasets/425fcppvkn"
+ },
+ "repository": {
+  "id": "MENDELEY_DATA",
+  "name": "Mendeley Data"
+ }
+}

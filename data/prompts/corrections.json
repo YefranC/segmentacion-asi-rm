@@ -1,0 +1,50 @@
+{
+ "_info": "Correcciones manuales aplicadas sobre las máscaras iniciales de MedSAM (después del postprocesado automático). Cada operación queda registrada para reproducir la referencia y cuantificar el esfuerzo. Criterio: banda periarticular = línea articular sacroilíaca + hueso subcondral adyacente (sacro e ilion, ~10-15 px a cada lado), solo en cortes donde la interfaz es identificable.",
+ "SIJ_1": {"notes": "Bandas coherentes en z=5-13; cortes anteriores (z=3-4) algo globulares pero dentro de la región articular. Sin correcciones manuales.", "ops": []},
+ "SIJ_2": {"notes": "Bandas coherentes; en cortes posteriores la máscara cubre sobre todo el lado ilíaco (porción ligamentosa). Restos pequeños eliminados por el postprocesado automático.", "ops": []},
+ "SIJ_3": {
+  "notes": "ASI izquierda: MedSAM rellena la caja (~50 px) incluyendo hueso sacro alejado de la línea articular; se re-promptea con cajas ajustadas a la banda periarticular. ASI derecha z=14: se incluyó una segunda estructura lateral; se re-promptea.",
+  "ops": [
+   {"op": "reprompt", "z": [6], "joint": "L", "box": [80, 155, 118, 248]},
+   {"op": "reprompt", "z": [7], "joint": "L", "box": [82, 152, 120, 248]},
+   {"op": "reprompt", "z": [8], "joint": "L", "box": [84, 150, 120, 245]},
+   {"op": "reprompt", "z": [9], "joint": "L", "box": [83, 148, 121, 245]},
+   {"op": "reprompt", "z": [10], "joint": "L", "box": [82, 145, 122, 245]},
+   {"op": "reprompt", "z": [11], "joint": "L", "box": [80, 140, 122, 248]},
+   {"op": "reprompt", "z": [12], "joint": "L", "box": [78, 140, 122, 252]},
+   {"op": "reprompt", "z": [13], "joint": "L", "box": [75, 135, 125, 252]},
+   {"op": "reprompt", "z": [14], "joint": "R", "box": [268, 128, 310, 248]},
+   {"op": "reprompt", "z": [14], "joint": "L", "box": [95, 130, 138, 248]}
+  ]
+ },
+ "SIJ_4": {"notes": "Bandas continuas en ambas ASI. En la derecha (z=10-16) MedSAM añade manchas desconectadas sobre músculo glúteo bajo el extremo inferior de la articulación; las elimina el postprocesado automático (componente conexa mayor). Sin correcciones manuales.", "ops": []},
+ "SIJ_5": {
+  "notes": "z=4-5 izquierda: la máscara invade el vaso ilíaco que cruza la articulación (se borra la porción bajo el borde superior del vaso). z=13-16: el ilion posterior aparece como estructura aislada en U y la interfaz sacro-ilíaca no es identificable con confianza; se excluyen esos cortes (regla e del criterio).",
+  "ops": [
+   {"op": "erase_poly", "z": [4], "joint": "L", "poly": [[60, 252], [150, 203], [175, 203], [175, 300], [60, 300]]},
+   {"op": "erase_poly", "z": [5], "joint": "L", "poly": [[60, 262], [150, 222], [175, 222], [175, 300], [60, 300]]},
+   {"op": "clear", "z": [13, 14, 15, 16], "joint": "both"}
+  ]
+ },
+ "SIJ_6": {"notes": "Bandas coherentes en ambas ASI; el edema óseo periarticular (z=12-14) queda dentro de la banda. Sin correcciones manuales.", "ops": []},
+ "SIJ_7": {
+  "notes": "ASI izquierda z=4-9: MedSAM rellena la caja (~55 px) incluyendo toda la lesión de edema del sacro; se re-promptea con cajas ajustadas a la interfaz sacro-ilíaca (~40 px).",
+  "ops": [
+   {"op": "reprompt", "z": [4], "joint": "L", "box": [75, 145, 118, 272]},
+   {"op": "reprompt", "z": [5], "joint": "L", "box": [75, 145, 118, 272]},
+   {"op": "reprompt", "z": [6], "joint": "L", "box": [76, 142, 118, 275]},
+   {"op": "reprompt", "z": [7], "joint": "L", "box": [78, 140, 118, 275]},
+   {"op": "reprompt", "z": [8], "joint": "L", "box": [80, 138, 120, 275]},
+   {"op": "reprompt", "z": [9], "joint": "L", "box": [80, 138, 120, 272]}
+  ]
+ },
+ "SIJ_8": {"notes": "Bandas coherentes. Las extensiones inferiores (z=7, 9, 10 derecha) y restos de z=14 están desconectados de la banda y los elimina el postprocesado automático (se había registrado un borrado manual en z=10 que resultó redundante y se retiró). Sin correcciones manuales.", "ops": []},
+ "SIJ_9": {
+  "notes": "Bandas coherentes. ASI derecha z=7, 8 y 10: lóbulo superior medial que sale de la articulación hacia tejido blando; se re-promptea con cajas que lo excluyen.",
+  "ops": [
+   {"op": "reprompt", "z": [7], "joint": "R", "box": [269, 165, 338, 281]},
+   {"op": "reprompt", "z": [8], "joint": "R", "box": [268, 165, 335, 278]},
+   {"op": "reprompt", "z": [10], "joint": "R", "box": [265, 165, 330, 270]}
+  ]
+ }
+}

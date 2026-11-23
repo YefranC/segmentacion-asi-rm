@@ -1,0 +1,10 @@
+modelo,caso,cortes_con_prompt,segundos,seg_por_corte,voxeles
+sam,SIJ_1,11,3.9,0.36,53887
+sam,SIJ_2,12,4.2,0.35,57038
+sam,SIJ_3,11,3.9,0.36,49061
+sam,SIJ_4,11,131.2,11.93,50859
+sam,SIJ_5,13,183.5,14.12,72555
+sam,SIJ_6,11,163.9,14.9,43361
+sam,SIJ_7,11,155.5,14.13,69783
+sam,SIJ_8,11,166.5,15.14,66420
+sam,SIJ_9,12,180.7,15.06,78665

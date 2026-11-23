@@ -1,0 +1,26 @@
+train=['SIJ_5', 'SIJ_6', 'SIJ_7', 'SIJ_8', 'SIJ_9'] val=['SIJ_1'] test=['SIJ_2', 'SIJ_3', 'SIJ_4']
+epoch=1 train_loss=0.9029 lr=0.0005 val_bce=0.6161 val_dice=0.0032 seg=73.9000
+epoch=2 train_loss=0.7397 lr=0.0005 val_bce=0.4724 val_dice=0.0000 seg=70.5000
+epoch=3 train_loss=0.6791 lr=0.0005 val_bce=0.4088 val_dice=0.0000 seg=62.9000
+epoch=4 train_loss=0.6433 lr=0.0005 val_bce=0.3369 val_dice=0.0005 seg=92.8000
+epoch=5 train_loss=0.6204 lr=0.0005 val_bce=0.2526 val_dice=0.0000 seg=99.7000
+epoch=6 train_loss=0.5981 lr=0.0005 val_bce=0.2652 val_dice=0.3000 seg=88.0000
+epoch=7 train_loss=0.5721 lr=0.0005 val_bce=0.1946 val_dice=0.5849 seg=84.9000
+epoch=8 train_loss=0.5408 lr=0.0005 val_bce=0.3461 val_dice=0.2018 seg=79.6000
+epoch=9 train_loss=0.5095 lr=0.0005 val_bce=0.1534 val_dice=0.5996 seg=74.0000
+epoch=10 train_loss=0.4676 lr=0.0005 val_bce=0.1395 val_dice=0.5191 seg=97.2000
+epoch=11 train_loss=0.4435 lr=0.0005 val_bce=0.1348 val_dice=0.5466 seg=75.1000
+epoch=12 train_loss=0.4202 lr=0.0005 val_bce=0.0939 val_dice=0.5689 seg=66.7000
+epoch=13 train_loss=0.3983 lr=0.0005 val_bce=0.0789 val_dice=0.6479 seg=108.0000
+epoch=14 train_loss=0.3740 lr=0.0005 val_bce=0.0763 val_dice=0.5849 seg=109.3000
+epoch=15 train_loss=0.3518 lr=0.0005 val_bce=0.0704 val_dice=0.5893 seg=89.2000
+epoch=16 train_loss=0.3290 lr=0.0005 val_bce=0.0623 val_dice=0.5808 seg=125.1000
+epoch=17 train_loss=0.3099 lr=0.0005 val_bce=0.0816 val_dice=0.5418 seg=69.8000
+epoch=18 train_loss=0.2900 lr=0.0005 val_bce=0.0654 val_dice=0.4776 seg=113.9000
+epoch=19 train_loss=0.2716 lr=0.0003 val_bce=0.0569 val_dice=0.5388 seg=124.4000
+epoch=20 train_loss=0.2369 lr=0.0003 val_bce=0.0555 val_dice=0.6093 seg=119.0000
+epoch=21 train_loss=0.2326 lr=0.0003 val_bce=0.0598 val_dice=0.5479 seg=107.4000
+early stopping en la época 21 (mejor época 13, Dice val 0.6479)
+test SIJ_2: Dice=0.4017 (post 0.3617)
+test SIJ_3: Dice=0.4412 (post 0.4529)
+test SIJ_4: Dice=0.5747 (post 0.5828)

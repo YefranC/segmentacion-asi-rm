@@ -1,0 +1,13 @@
+,,dice,dice,dice_post,dice_post
+,,mean,std,mean,std
+modelo,prompt,,,,
+medsam,box,0.957,0.061,0.964,0.061
+medsam,center_multi,0.159,0.047,0.151,0.047
+medsam,center_single,0.151,0.038,0.149,0.035
+medsam,ideal_multi,0.198,0.034,0.184,0.038
+medsam,ideal_single,0.18,0.032,0.176,0.035
+sam,box,0.753,0.07,0.751,0.07
+sam,center_multi,0.628,0.1,0.628,0.1
+sam,center_single,0.68,0.082,0.683,0.083
+sam,ideal_multi,0.65,0.094,0.651,0.094
+sam,ideal_single,0.69,0.069,0.691,0.069

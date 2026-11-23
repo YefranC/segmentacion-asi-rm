@@ -1,0 +1,32 @@
+{
+ "mode": "2.5d",
+ "encoder": "resnet18",
+ "size": 256,
+ "decoder_channels": [
+  128,
+  64,
+  32,
+  16,
+  16
+ ],
+ "threshold": 0.5,
+ "postprocess": {
+  "min_vox": 200,
+  "keep": 2
+ },
+ "weights": [
+  "fold0.pt",
+  "fold1.pt",
+  "fold2.pt"
+ ],
+ "strategy": "ensemble",
+ "epochs": null,
+ "best_epochs_cv": [
+  22,
+  15,
+  7
+ ],
+ "train_info": "ensamble de los modelos de validaci\u00f3n cruzada (cada uno con parada temprana)",
+ "cv_dice_mean": 0.643640505357638,
+ "cv_dice_std": 0.03749150316414449
+}
