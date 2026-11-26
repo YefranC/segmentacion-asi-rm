@@ -61,7 +61,13 @@ def comma_axis(ax, nd: int = 1) -> None:
 
 
 def vol(case: str) -> np.ndarray:
-    return np.load(DATA / "volumes" / f"{case}.npz")["norm"].astype(np.float32)
+    f = DATA / "volumes" / f"{case}.npz"
+    if f.exists():
+        return np.load(f)["norm"].astype(np.float32)
+    # sin data/volumes (datos no descargados): los ejemplos de la app traen el mismo volumen original en NIfTI
+    from sij.io import load_nifti, normalize_volume
+
+    return normalize_volume(load_nifti(ROOT / "app" / "examples" / f"{case}.nii.gz")[0])
 
 
 def mid_slice(case: str) -> int:
@@ -96,7 +102,7 @@ def fig_pipeline() -> None:
         ("Corrección", "Postproceso automático\n+ correcciones\nregistradas (JSON)"),
         ("U-Net 2D / 2.5D", "ResNet18 ImageNet\nBCE + Dice\naumento de datos"),
         ("Evaluación", "VC por paciente (3 folds)\nDice, IoU, HD95\nsensibilidad, precisión"),
-        ("Despliegue", "Ensamble de los 3\nmodelos (VC)\nApp Gradio · HF Spaces"),
+        ("Despliegue", "Ensamble de los 3\nmodelos (VC)\nApp Gradio local / Docker"),
     ]
     fig, ax = plt.subplots(figsize=(7.2, 2.5))
     ax.set_xlim(0, 4)
@@ -165,12 +171,12 @@ def fig_model_deploy() -> None:
     _box(b, 0.05, 0.55, 0.62, 0.55, "Usuario", "navegador web", fc="#f0efec")
     b.add_patch(FancyBboxPatch((0.88, 0.08), 2.27, 1.40, boxstyle="round,pad=0.01,rounding_size=0.05",
                                fc="white", ec=COL["medsam"], lw=0.9, ls="--"))
-    b.text(2.0, 1.40, "Hugging Face Spaces (CPU) / contenedor Docker", ha="center", va="top", fontsize=6.4,
+    b.text(2.0, 1.40, "Computador local (CPU) / contenedor Docker", ha="center", va="top", fontsize=6.4,
            color=COL["medsam"])
-    _box(b, 1.00, 0.62, 0.95, 0.58, "Interfaz Gradio", "carga .raw/.nii/.png\nvisor por corte\ndescarga NIfTI",
+    _box(b, 1.00, 0.62, 0.95, 0.58, "Interfaz Gradio", "carga .raw/.nii/.png\nhallazgos y visor\ndescarga NIfTI",
          fc="#e2edfb")
-    _box(b, 2.10, 0.62, 0.95, 0.58, "sij_infer.py", "normalización\nU-Net 2.5D (PyTorch)\nestadísticas", fc="#ece9fb")
-    _box(b, 2.10, 0.14, 0.95, 0.38, "Pesos del modelo", "unet_sij.pt (fp16)", fc="#e6f6ef", fs=6.8)
+    _box(b, 2.10, 0.62, 0.95, 0.58, "sij_infer.py", "normalización\nensamble U-Net 2.5D\nestadísticas", fc="#ece9fb")
+    _box(b, 2.10, 0.14, 0.95, 0.38, "Pesos del modelo", "fold0–2.pt (fp16)", fc="#e6f6ef", fs=6.8)
     _arrow(b, (0.67, 0.86), (1.0, 0.91))
     _arrow(b, (1.95, 0.91), (2.1, 0.91))
     _arrow(b, (2.57, 0.52), (2.57, 0.62))

@@ -732,8 +732,9 @@ def build() -> Path:
            "con la segmentación superpuesta (con control de opacidad) o con el mapa de probabilidad de la red, "
            "grafica el área segmentada por corte, advierte cuando la geometría del volumen no coincide con la de "
            "entrenamiento y permite descargar la máscara en NIfTI. Los pesos se guardan en media precisión (unos 25 MB por modelo) y la "
-           "inferencia de un volumen de 20 cortes tarda unos 6 s en CPU, por lo que la aplicación se publica en Hugging Face Spaces "
-           "(instancia gratuita de CPU) e incluye un Dockerfile para ejecutarla localmente. La interfaz advierte "
+           "inferencia de un volumen de 20 cortes tarda unos 6 s en CPU, por lo que la aplicación funciona en un "
+           "computador personal sin GPU: se ejecuta localmente con un solo comando (python app/app.py) o en un "
+           "contenedor Docker, y se usa desde el navegador. La interfaz advierte "
            "que se trata de una herramienta académica y no de un dispositivo médico.")
 
     # --- 4. resultados
@@ -885,10 +886,9 @@ def build() -> Path:
              "los pacientes con mejor, mediano y peor Dice, en el corte con mayor área de referencia.", 15.0, wide=True)
     w.h2("C. Aplicación desplegada")
     # el párrafo va antes de la figura a todo el ancho para que el título no quede suelto antes del salto
-    w.para("La Fig. 7 muestra la aplicación, que procesa un volumen de unos 20 cortes en unos 6 s en CPU y está "
-           "disponible en "
-           "[[URL del Space de Hugging Face]]. El código completo, con instrucciones para reproducir cada etapa, "
-           "está en https://github.com/YefranC/segmentacion-asi-rm.")
+    w.para("La Fig. 7 muestra la aplicación, que procesa un volumen de unos 20 cortes en unos 6 s en CPU y se "
+           "ejecuta localmente o con Docker. El código completo, con la aplicación, los modelos y las instrucciones "
+           "para reproducir cada etapa, está en https://github.com/YefranC/segmentacion-asi-rm.")
     w.figure("fig_app.png", "Aplicación web: (1) carga del estudio, (2) hallazgos en tarjetas con el semáforo de "
              "confianza de la red y (3) visor por corte con la segmentación superpuesta (azul claro: lado izquierdo, "
              "coral: lado derecho de la imagen), opción de mapa de probabilidad y área segmentada por corte.", 10.0,
@@ -920,7 +920,7 @@ def build() -> Path:
          f"U-Net 2.5D: {pm(*d25)} (IC 95 %: {fmt(lo25)} a {fmt(_hi25)}); por partición {folds_txt}", "Cumplido"],
         ["(vi) Pipeline reproducible y despliegue; negocio (e)", "Scripts ejecutables; aplicación para usuario final",
          "Scripts numerados y notebook ejecutados de principio a fin; app Gradio con ~6 s por volumen "
-         "[[publicada en: URL del Space]]", "Cumplido"],
+         "ejecutable localmente o con Docker", "Cumplido"],
         ["(vii) Validación externa FSFB (opcional)", "Métricas en una cohorte independiente",
          "No realizada: no se contó con la cohorte de la FSFB durante el semestre", "No realizado"],
     ]

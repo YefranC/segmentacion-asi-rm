@@ -410,7 +410,7 @@ def build():
     # 8. aplicación
     s = prs.slides.add_slide(BLANK)
     bg(s, WHITE)
-    title(s, "Aplicación para el usuario final", "Gradio · Hugging Face Spaces · Docker")
+    title(s, "Aplicación para el usuario final", "Gradio · ejecución local · Docker")
     demo = FIG / "app_demo.gif"  # animación de respaldo (PowerPoint la reproduce en modo presentación)
     picture(s, demo if demo.exists() else FIG / "fig_app.png", 0.6, 1.7, h=5.1, name="App (demo animada)")
     steps = [("Cargar", "volumen .raw, NIfTI o imagen, o un ejemplo"),
@@ -422,15 +422,16 @@ def build():
         circle_num(s, 8.85, y, i + 1, color=AQUA)
         text(s, 9.5, y - 0.05, 3.3, 0.4, h, size=17, bold=True, color=INDIGO)
         text(s, 9.5, y + 0.33, 3.3, 0.6, b, size=13, color=INK2)
-    text(s, 8.85, 6.25, 4.0, 0.5, "[URL del Space] · [URL del repositorio]", size=12, color=ORANGE)
+    text(s, 8.85, 6.25, 4.2, 0.5, "github.com/YefranC/segmentacion-asi-rm", size=12, color=INDIGO)
     footer(s, 8)
     notes(s, "La aplicación está pensada para un médico, con la paleta de la Fundación Santa Fe: carga el estudio "
              "o elige un ejemplo, pulsa Segmentar y en unos segundos ve los hallazgos en tarjetas (cortes con "
              "articulación, tamaño de cada lado y un semáforo con la confianza de la red) y cada corte con la "
              "articulación delimitada; puede ver el mapa de probabilidad para saber dónde duda la red y descargar "
              "la máscara. "
-             "[Aquí hacemos la demo en vivo; si no hay conexión, la animación de esta diapositiva muestra la app "
-             "funcionando.] Está publicada en Hugging Face Spaces y también corre con Docker.")
+             "[Aquí hacemos la demo en vivo desde el portátil; si algo falla, la animación de esta diapositiva muestra "
+             "la app funcionando.] Corre en cualquier computador sin GPU con un solo comando, o con Docker, y el "
+             "código completo está en GitHub.")
 
     # 9. conclusiones
     s = prs.slides.add_slide(BLANK)

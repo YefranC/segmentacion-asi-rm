@@ -5,38 +5,24 @@ Fechas: **presentación miércoles 2 de diciembre, 5:30 pm** (subir el .pptx al 
 
 ## A. Imprescindible
 
-### 1. Publicar la app en Hugging Face Spaces (el despliegue vale 25 %) — 15 min
-1. Crear una cuenta en https://huggingface.co (una persona del grupo) y un token con permiso de escritura en
-   https://huggingface.co/settings/tokens.
-2. En una terminal, dentro de la carpeta del proyecto:
-   ```
-   .venv\Scripts\hf auth login
-   .venv\Scripts\python scripts\09_deploy_hf.py --space <usuario>/segmentacion-asi-rm
-   ```
-   El script crea el Space (SDK Gradio, CPU gratuita), sube `app/` sin `__pycache__` e imprime la URL.
-3. Esperar el primer arranque (~5 min), abrir la URL y probar un ejemplo. En la CPU gratuita la segmentación
-   tarda más que en el portátil (unos 15–30 s por volumen).
-
-### 2. Repositorio en GitHub (requisito del proyecto) — 10 min
-Crear un repositorio vacío en GitHub y, desde la carpeta del proyecto:
+### 1. Ejecutar la app localmente (el despliegue vale 25 %)
+Decidimos no publicarla en internet: el enunciado pide una aplicación utilizable por un usuario final, no una
+URL pública. El artículo y la presentación ya dicen que se ejecuta localmente o con Docker, y no quedan
+marcadores en amarillo. Para correrla (la primera vez, crear el entorno con `python -m venv .venv` y
+`.venv\Scripts\python -m pip install -r app\requirements.txt`):
 ```
-git init
-git add .
-git commit -m "Proyecto ADL Grupo 09: segmentación de la articulación sacroilíaca"
-git branch -M main
-git remote add origin https://github.com/<usuario>/<repo>.git
-git push -u origin main
+.venv\Scripts\python app\app.py
 ```
-El `.gitignore` excluye el entorno virtual y los datos descargables (se bajan con `scripts/01_download_data.py`).
-Los pesos de la app (3 archivos de ~24 MB) entran sin Git LFS.
+y abrir http://127.0.0.1:7860. Con Docker: `docker build -t sij-app app` y `docker run -p 7860:7860 sij-app`.
 
-### 3. Pegar las 3 URL en el artículo y la presentación
-En `docs/articulo/ADL_202620_Etapa2_Grupo09.docx` quedan solo 3 marcadores en amarillo, todos URL:
-- Sección 4.3: URL del Space de Hugging Face y URL del repositorio de GitHub.
-- Tabla 5, fila (vi): URL del Space.
+### 2. Repositorio en GitHub — hecho
+https://github.com/YefranC/segmentacion-asi-rm (el artículo y la presentación ya lo citan).
 
-En la presentación, diapositiva 8: «[URL del Space] · [URL del repositorio]».
-(Autores, correos y afiliación ya están completos.)
+### 3. Opcional: publicar en Hugging Face Spaces
+Si al final quieren un enlace público: `.venv\Scripts\hf auth login` y
+`.venv\Scripts\python scripts\09_deploy_hf.py --space <usuario>/segmentacion-asi-rm`. En ese caso hay que
+volver a mencionar el Space en `build_article.py` (sección III-G, IV-C y Tabla V) y en `build_slides.py`
+(diapositiva 8), y regenerar los documentos.
 
 ### 4. Bloque Neón
 Revisar las instrucciones de formato y de nombre de archivo de la entrega (en el Taller 1 descontaron 0,2 por
@@ -48,8 +34,8 @@ desde Word si piden PDF.
 - Cristian: diapositivas 1–2 (problema). David: 3–4 (propuesta y anotación asistida).
   Andrés: 5–6 (modelo y resultados). Yefran: 7–9 (qué aprende la red, app y conclusiones).
   (Repártanlo como prefieran.)
-- Demo en vivo en la diapositiva 8 (tener la app abierta con un ejemplo cargado). Si falla la conexión, la
-  diapositiva trae una animación de la app funcionando.
+- Demo en vivo en la diapositiva 8, con la app corriendo localmente en el portátil (tenerla abierta con un
+  ejemplo cargado antes de empezar). Si algo falla, la diapositiva trae una animación de la app funcionando.
 - Preguntas probables:
   - ¿Por qué 2.5D y no 3D? Solo CPU, 9 pacientes, cortes gruesos; la 2.5D da contexto a bajo costo.
   - ¿Qué tan confiable es la referencia? Estándar de plata, sin radiólogo (trabajo futuro con la FSFB).
@@ -79,5 +65,5 @@ artículo quedaron solo datos verificados. Si los confirman en el PDF del artíc
 ## C. Cómo regenerar los documentos
 - Artículo: `python docs/articulo/build_article.py` (toma las cifras de `results/tables/`).
 - Presentación: `python docs/presentacion/build_slides.py`.
-- **Ojo:** regenerar sobrescribe lo editado a mano en Word o PowerPoint. Pegar las URL al final, o editarlas en los
-  scripts (buscar «URL del Space»).
+- **Ojo:** regenerar sobrescribe lo editado a mano en Word o PowerPoint; los cambios de texto conviene hacerlos
+  en los scripts. Cerrar el .docx/.pptx en Office antes de regenerar (si está abierto, Windows lo bloquea).
