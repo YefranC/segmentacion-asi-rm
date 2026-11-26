@@ -5,7 +5,9 @@ Hugging Face Spaces:   python scripts/09_deploy_hf.py --space <usuario>/<nombre>
 """
 from __future__ import annotations
 
+import shutil
 import tempfile
+import time
 from pathlib import Path
 
 import gradio as gr
@@ -18,6 +20,23 @@ HERE = Path(__file__).resolve().parent
 EXAMPLES = {p.name: p for p in sorted((HERE / "examples").glob("*")) if p.is_file()}
 SEG = SIJSegmenter(HERE / "model")
 CFG = SEG.cfg
+
+# Máscaras para descargar: una carpeta por segmentación dentro de OUT_ROOT; las de más de una hora se borran
+# para que el disco del servidor (p. ej. Hugging Face Spaces) no se llene con el uso.
+OUT_ROOT = Path(tempfile.gettempdir()) / "sij_app"
+MAX_AGE_S = 3600
+
+
+def new_output_dir() -> Path:
+    OUT_ROOT.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    for old in OUT_ROOT.iterdir():
+        try:
+            if old.is_dir() and now - old.stat().st_mtime > MAX_AGE_S:
+                shutil.rmtree(old, ignore_errors=True)
+        except OSError:
+            pass  # otra petición pudo borrarla al mismo tiempo
+    return Path(tempfile.mkdtemp(dir=OUT_ROOT))
 
 DISCLAIMER = (
     "Herramienta académica de investigación (MINE-4210, Universidad de los Andes). **No es un dispositivo "
@@ -88,7 +107,7 @@ def run(file_obj, example_name, progress=gr.Progress()):
     z_best = int(np.argmax(area)) if area.max() > 0 else labels.shape[0] // 2
     state = {"vol01": res["vol01"], "labels": labels, "prob": res["prob"].astype(np.float16), "name": vol.name}
 
-    out_dir = Path(tempfile.mkdtemp())
+    out_dir = new_output_dir()
     stem = vol.name.split(".")[0]
     mask_path = save_mask_nifti(labels, out_dir / f"{stem}_mascara_ASI.nii.gz", vol.spacing)
 
@@ -109,6 +128,8 @@ def run(file_obj, example_name, progress=gr.Progress()):
                      f"· procesado en {dec(st['segundos'])} s")
     else:
         lines.append("\n⚠️ No se detectó la articulación. Verifique que la imagen sea una RM coronal oblicua de la pelvis.")
+    for aviso in st.get("avisos", []):
+        lines.append(f"\n⚠️ {aviso} Revise el resultado con cuidado.")
     summary = "\n".join(lines)
 
     df = pd.DataFrame({

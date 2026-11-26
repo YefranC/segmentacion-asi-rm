@@ -24,3 +24,5 @@ nbclient==0.11.0
 ipykernel==7.4.0
 python-docx==1.2.0
 pymupdf==2.1
+# pruebas
+pytest==9.2.0

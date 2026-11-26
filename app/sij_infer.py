@@ -127,14 +127,51 @@ class SIJSegmenter:
         vol01 = normalize(vol.data)
         prob = self.predict_prob(vol01)
         mask = self.postprocess(prob)
-        labels = np.zeros(mask.shape, np.uint8)
-        mid = mask.shape[2] // 2
-        labels[:, :, :mid][mask[:, :, :mid]] = 1   # lado izquierdo de la imagen
-        labels[:, :, mid:][mask[:, :, mid:]] = 2   # lado derecho de la imagen
+        labels = split_sides(mask)
         st = stats(labels, vol.spacing)
+        st["avisos"] = check_volume(vol.data)
         st["confianza_media"] = float(prob[mask].mean()) if mask.any() else 0.0
         st["segundos"] = time.time() - t0
         return {"vol01": vol01, "prob": prob, "labels": labels, "stats": st}
+
+
+def split_sides(mask: np.ndarray) -> np.ndarray:
+    """Etiqueta cada componente conexa completa según el lado de la imagen donde está su centroide
+    (1 = izquierda, 2 = derecha). Así una articulación que cruza la línea media (pelvis desplazada o
+    rotada) no queda partida en dos colores."""
+    labels = np.zeros(mask.shape, np.uint8)
+    lab, k = ndi.label(mask)
+    if k == 0:
+        return labels
+    mid = (mask.shape[2] - 1) / 2
+    centroids = ndi.center_of_mass(mask, lab, range(1, k + 1))
+    for i, c in enumerate(centroids, 1):
+        labels[lab == i] = 1 if c[2] < mid else 2
+    return labels
+
+
+# Geometría de los volúmenes de entrenamiento (Gut, 2022): 18-24 cortes coronales de 400 x 400 píxeles.
+TRAIN_SLICES = (18, 24)
+TRAIN_SIZE = 400
+
+
+def check_volume(data: np.ndarray) -> list[str]:
+    """Avisos (no bloqueantes) cuando la geometría se aleja mucho de la de entrenamiento; suele indicar otra
+    orientación (p. ej. un NIfTI axial) u otro protocolo, y en ese caso el resultado no es confiable."""
+    n, h, w = data.shape
+    out = []
+    if n == 1:
+        return out  # imagen 2D: no hay geometría de volumen que comparar
+    if n > min(h, w):  # otra orientación: los demás avisos serían consecuencia de este
+        return [f"El volumen tiene más cortes ({n}) que píxeles por lado ({h}×{w}): probablemente está en "
+                "otra orientación (la red espera cortes coronales oblicuos)."]
+    if not (TRAIN_SLICES[0] // 2 <= n <= TRAIN_SLICES[1] * 2):
+        out.append(f"El volumen tiene {n} cortes; la red se entrenó con volúmenes de "
+                   f"{TRAIN_SLICES[0]}–{TRAIN_SLICES[1]} cortes.")
+    if max(h, w) / min(h, w) > 1.5:
+        out.append(f"Los cortes no son aproximadamente cuadrados ({h}×{w}); la red se entrenó con cortes de "
+                   f"{TRAIN_SIZE}×{TRAIN_SIZE}.")
+    return out
 
 
 def stats(labels: np.ndarray, spacing) -> dict:

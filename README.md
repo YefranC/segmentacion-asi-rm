@@ -95,6 +95,7 @@ python scripts/05_train_cv.py --mode 2.5d --epochs 30 --patience 8 --no-pretrain
 python scripts/06_train_final.py --mode 2.5d   # ensamble de los modelos de la VC -> app/model/
 python scripts/07_make_figures.py           # figuras, tablas resumen, IC bootstrap y sensibilidad al umbral
 python scripts/08_export_app_examples.py    # ejemplos para la app
+python -m pytest tests -q                   # coherencia app <-> pipeline y lógica de la app
 python scripts/tools/test_app_ui.py         # prueba funcional de la interfaz (Playwright + Microsoft Edge)
 python docs/articulo/build_article.py       # regenera el artículo con los resultados
 python docs/presentacion/build_slides.py    # regenera la presentación

@@ -26,6 +26,10 @@ FIG = ROOT / "results" / "figures"
 OUT = Path(__file__).resolve().parent / "ADL_202620_Etapa2_Grupo09.docx"
 FONT = "Times New Roman"
 PENDING = "[pendiente]"
+MARGIN_CM = 1.65                               # plantilla IEEE del curso
+COL_GAP_CM = 0.51
+TEXT_W_CM = 21.59 - 2 * MARGIN_CM              # ancho útil a una columna (18,29 cm)
+COL_W_CM = (TEXT_W_CM - COL_GAP_CM) / 2        # ancho de cada columna (8,89 cm)
 
 
 # ----------------------------------------------------------------------------- datos
@@ -169,24 +173,49 @@ def set_cell_margins(table, top=40, bottom=40, left=80, right=80):
     tbl_pr.append(mar)
 
 
+def roman(n: int) -> str:
+    """Número romano (las tablas IEEE se numeran así: Tabla I, II, ...)."""
+    out = ""
+    for v, s in ((10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
+        while n >= v:
+            out += s
+            n -= v
+    return out
+
+
+def set_columns(section, n: int) -> None:
+    cols = section._sectPr.find(qn("w:cols"))
+    if cols is None:
+        cols = OxmlElement("w:cols")
+        section._sectPr.append(cols)
+    cols.set(qn("w:num"), str(n))
+    cols.set(qn("w:space"), str(int(COL_GAP_CM * 567)))  # en twips
+
+
 def style_doc(doc: Document) -> None:
+    """Formato de la plantilla IEEE del curso: carta, márgenes de 1,78/1,65 cm, Times New Roman 10 pt, dos
+    columnas separadas 0,51 cm, títulos de sección en versalitas centrados y subsecciones en cursiva."""
     st = doc.styles["Normal"]
     st.font.name = FONT
-    st.font.size = Pt(10.5)
+    st.font.size = Pt(10)
     st.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
     lang = OxmlElement("w:lang")
     lang.set(qn("w:val"), "es-CO")
     st.element.rPr.append(lang)
     pf = st.paragraph_format
-    pf.space_after = Pt(3)
+    pf.space_after = Pt(0)
     pf.space_before = Pt(0)
     pf.line_spacing = 1.0
-    for name, size, before, after in (("Heading 1", 12, 9, 3), ("Heading 2", 10.5, 6, 2)):
+    for name, before, after, small_caps, italic, align in (
+            ("Heading 1", 8, 4, True, False, WD_ALIGN_PARAGRAPH.CENTER),
+            ("Heading 2", 4, 2, False, True, WD_ALIGN_PARAGRAPH.LEFT)):
         h = doc.styles[name]
         h.font.name = FONT
-        h.font.size = Pt(size)
-        h.font.bold = True
-        h.font.italic = False
+        h.font.size = Pt(10)
+        h.font.bold = False
+        h.font.italic = italic
+        h.font.small_caps = small_caps
+        h.paragraph_format.alignment = align
         h.font.color.rgb = RGBColor(0, 0, 0)
         rpr = h.element.get_or_add_rPr()
         rf = rpr.find(qn("w:rFonts"))
@@ -203,16 +232,17 @@ def style_doc(doc: Document) -> None:
         h.paragraph_format.keep_with_next = True
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Cm(21.59), Cm(27.94)  # carta
-    sec.left_margin = sec.right_margin = Cm(2.3)
-    sec.top_margin, sec.bottom_margin = Cm(2.0), Cm(2.0)
-    sec.header_distance = sec.footer_distance = Cm(1.0)
+    sec.left_margin = sec.right_margin = Cm(MARGIN_CM)
+    sec.top_margin, sec.bottom_margin = Cm(1.78), Cm(1.78)
+    sec.header_distance = sec.footer_distance = Cm(0.8)
+    set_columns(sec, 1)  # título y autores a una columna; el cuerpo pasa a dos
     hp = sec.header.paragraphs[0]
     hp.text = ""
     r = hp.add_run("Universidad de los Andes · Departamento de Ingeniería de Sistemas y Computación\t"
                    "MINE-4210: Análisis con Deep Learning")
     r.font.size = Pt(8)
     r.font.color.rgb = RGBColor(0x52, 0x51, 0x4E)
-    hp.paragraph_format.tab_stops.add_tab_stop(Cm(16.99), alignment=2)
+    hp.paragraph_format.tab_stops.add_tab_stop(Cm(TEXT_W_CM), alignment=2)
     fp = sec.footer.paragraphs[0]
     fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run = fp.add_run()
@@ -235,6 +265,17 @@ class Writer:
         style_doc(self.doc)
         self.nfig = 0
         self.ntab = 0
+        self.ncols = 1
+
+    def columns(self, n: int) -> None:
+        """Cambia el número de columnas desde este punto (salto de sección continuo)."""
+        if n == self.ncols:
+            return
+        set_columns(self.doc.add_section(WD_SECTION.CONTINUOUS), n)
+        self.ncols = n
+
+    def _width(self, wide: bool) -> float:
+        return TEXT_W_CM if (wide or self.ncols == 1) else COL_W_CM
 
     # párrafo con marcado mínimo: **negrita**, *cursiva*, [[resaltado]]
     def para(self, text: str, indent: bool = True, align=WD_ALIGN_PARAGRAPH.JUSTIFY, size=None, after=None,
@@ -242,7 +283,7 @@ class Writer:
         p = self.doc.add_paragraph(style=style)
         p.alignment = align
         if indent:
-            p.paragraph_format.first_line_indent = Cm(0.5)
+            p.paragraph_format.first_line_indent = Cm(0.36)
         if after is not None:
             p.paragraph_format.space_after = Pt(after)
         self._runs(p, text, size)
@@ -284,36 +325,49 @@ class Writer:
     def h2(self, text):
         self.doc.add_heading(text, level=2)
 
-    def figure(self, name: str, caption: str, width_cm: float = 16.5):
+    def figure(self, name: str, caption: str, width_cm: float | None = None, wide: bool = False):
+        """Figura con pie «Fig. n.» debajo (8 pt). wide=True la pone a todo el ancho de la página."""
         f = FIG / name
         if not f.exists():
             self.para(f"[Figura pendiente: {name}]", indent=False, align=WD_ALIGN_PARAGRAPH.CENTER)
             return
+        prev = self.ncols
+        if wide:
+            self.columns(1)
         self.nfig += 1
         p = self.doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.keep_with_next = True
-        p.paragraph_format.space_after = Pt(1)
-        p.add_run().add_picture(str(f), width=Cm(width_cm))
+        p.paragraph_format.space_before = Pt(4)
+        p.paragraph_format.space_after = Pt(2)
+        p.add_run().add_picture(str(f), width=Cm(min(width_cm or 99, self._width(wide))))
         c = self.doc.add_paragraph()
         c.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         c.paragraph_format.space_after = Pt(6)
-        r = c.add_run(f"Figura {self.nfig}. ")
-        r.bold = True
-        r.font.size = Pt(9)
-        self._runs(c, caption, size=9)
+        c.add_run(f"Fig. {self.nfig}. ").font.size = Pt(8)
+        self._runs(c, caption, size=8)
+        if wide:
+            self.columns(prev)
 
     def table(self, header: list[str], rows: list[list[str]], caption: str, widths_cm: list[float],
-              font=8.5, bold_first_col=False, left_cols=(0,)):
+              font=8, bold_first_col=False, left_cols=(0,), wide: bool = False):
+        """Tabla IEEE: «TABLA I» y título en versalitas encima, solo líneas horizontales."""
+        prev = self.ncols
+        if wide:
+            self.columns(1)
+        avail = self._width(wide)
+        scale = min(1.0, avail / sum(widths_cm))
+        widths_cm = [w * scale for w in widths_cm]
         self.ntab += 1
-        c = self.doc.add_paragraph()
-        c.paragraph_format.keep_with_next = True
-        c.paragraph_format.space_after = Pt(2)
-        c.paragraph_format.space_before = Pt(4)
-        r = c.add_run(f"Tabla {self.ntab}. ")
-        r.bold = True
-        r.font.size = Pt(9)
-        self._runs(c, caption, size=9)
+        for text, before, after in ((f"Tabla {roman(self.ntab)}", 6, 0), (caption, 0, 3)):
+            c = self.doc.add_paragraph()
+            c.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            c.paragraph_format.keep_with_next = True
+            c.paragraph_format.space_before = Pt(before)
+            c.paragraph_format.space_after = Pt(after)
+            self._runs(c, text, size=8)
+            for run in c.runs:
+                run.font.small_caps = True
         t = self.doc.add_table(rows=1 + len(rows), cols=len(header))
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         t.autofit = False
@@ -344,6 +398,8 @@ class Writer:
                     set_cell_border(cell, **edges)
         sp = self.doc.add_paragraph()
         sp.paragraph_format.space_after = Pt(2)
+        if wide:
+            self.columns(prev)
 
     def save(self):
         self.doc.save(OUT)
@@ -430,31 +486,29 @@ def build() -> Path:
     # --- título y autores
     p = d.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_after = Pt(4)
+    p.paragraph_format.space_after = Pt(8)
     r = p.add_run("Segmentación de la articulación sacroilíaca en resonancia magnética mediante anotación "
                   "asistida con MedSAM y una red U-Net 2.5D")
-    r.bold = True
-    r.font.size = Pt(15)
-    w.para("Cristian Felipe Ochoa Osorio, David Alejandro Abril Medina,", indent=False,
-           align=WD_ALIGN_PARAGRAPH.CENTER, size=11, after=0)
-    w.para("Andrés Felipe Lamprea Lucero, Yefran David Céspedes Cortés", indent=False,
-           align=WD_ALIGN_PARAGRAPH.CENTER, size=11, after=0)
+    r.font.size = Pt(24)  # título IEEE: 24 pt, sin negrita
+    w.para("Cristian Felipe Ochoa Osorio, David Alejandro Abril Medina, Andrés Felipe Lamprea Lucero y "
+           "Yefran David Céspedes Cortés", indent=False, align=WD_ALIGN_PARAGRAPH.CENTER, size=11, after=2)
     w.para("MINE-4210 Análisis con Deep Learning, Departamento de Ingeniería de Sistemas y Computación, "
-           "Universidad de los Andes, Bogotá, Colombia", indent=False, align=WD_ALIGN_PARAGRAPH.CENTER, size=9.5,
+           "Universidad de los Andes, Bogotá, Colombia", indent=False, align=WD_ALIGN_PARAGRAPH.CENTER, size=9,
            after=0)
     w.para("c.ochoao@uniandes.edu.co, d.abrilm@uniandes.edu.co, a.lampreal@uniandes.edu.co, "
-           "y.cespedes@uniandes.edu.co", indent=False, align=WD_ALIGN_PARAGRAPH.CENTER, size=9.5, after=0)
-    w.para("Diciembre de 2026", indent=False, align=WD_ALIGN_PARAGRAPH.CENTER, size=9.5, after=6)
+           "y.cespedes@uniandes.edu.co", indent=False, align=WD_ALIGN_PARAGRAPH.CENTER, size=9, after=0)
+    w.para("Diciembre de 2026", indent=False, align=WD_ALIGN_PARAGRAPH.CENTER, size=9, after=8)
+    w.columns(2)
 
-    # --- resumen
+    # --- resumen (IEEE: en negrita, 9 pt, sin citas)
     abstract = (
-        "**Resumen.** La resonancia magnética (RM) de las articulaciones sacroilíacas (ASI) es la principal "
+        "La resonancia magnética (RM) de las articulaciones sacroilíacas (ASI) es la principal "
         "herramienta de imagen para identificar sacroileítis activa en la espondiloartritis axial, pero su "
         "lectura depende de la experiencia del observador y no existen conjuntos públicos con segmentaciones "
         "de la articulación. Este trabajo propone un flujo de dos etapas para segmentar automáticamente la región "
         "periarticular de la ASI con pocos datos. Primero, se generaron máscaras con modelos fundacionales "
         "guiados por cajas (*Segment Anything Model*, SAM, y su versión médica, MedSAM) sobre los nueve "
-        "volúmenes públicos de Gut (2022) y se corrigieron "
+        "volúmenes de un conjunto público sin máscaras y se corrigieron "
         f"con un protocolo documentado y reproducible. Con {fmt(boxes, 0) if boxes else PENDING} cajas dibujadas en "
         "cortes clave, las máscaras iniciales de MedSAM alcanzaron un Dice de "
         f"{pm(*med_d)} frente a la referencia corregida (construida a partir de ellas), comparado con "
@@ -471,26 +525,35 @@ def build() -> Path:
         f"y que una red compacta alcanza un desempeño moderado con solo nueve pacientes, {abs_cmp}, aunque la "
         "referencia no fue validada por un radiólogo y la generalización a otros equipos aún debe evaluarse."
     )
-    w.para(abstract, indent=False, size=9.5, after=3)
-    w.para("**Palabras clave:** segmentación de imágenes médicas; articulación sacroilíaca; espondiloartritis "
-           "axial; MedSAM; U-Net 2.5D.", indent=False, size=9.5, after=6)
+    for lead, text, after in (
+            ("Resumen", abstract, 4),
+            # IEEE: unas cuatro palabras o frases clave en orden alfabético, separadas por comas
+            ("Índice de Términos", "articulación sacroilíaca, espondiloartritis axial, MedSAM, segmentación de "
+             "imágenes médicas, U-Net 2.5D.", 6)):
+        p = w.para("", indent=True, size=9, after=after)
+        r = p.add_run(f"{lead}—")
+        r.italic = True
+        r.font.size = Pt(9)
+        w._runs(p, text, size=9)
+        for run in p.runs:
+            run.bold = True
 
     # --- 1. introducción
-    w.h1("1. Introducción")
+    w.h1("I. Introducción")
     w.para("La espondiloartritis axial (EspAax) es una enfermedad inflamatoria crónica que afecta principalmente "
            "el esqueleto axial y se manifiesta con dolor lumbar de inicio temprano. Su diagnóstico suele retrasarse "
            "años, en parte porque los cambios radiográficos aparecen tarde. La RM de las ASI permite detectar la "
            "inflamación antes que la radiografía: según el grupo de trabajo de RM de la *Assessment of "
            "SpondyloArthritis international Society* (ASAS), el edema de médula ósea en el "
-           "hueso subcondral es el hallazgo que define la sacroileítis activa (Lambert et al., 2016). Sin embargo, "
+           "hueso subcondral es el hallazgo que define la sacroileítis activa [9]. Sin embargo, "
            "la interpretación de estas imágenes depende de la experiencia del lector, lo que dificulta construir "
            "análisis reproducibles y automatizados.")
     w.para("El aprendizaje profundo ha mostrado que es posible detectar cambios compatibles con EspAax directamente "
-           "en la RM (Bressem et al., 2022). Un paso previo útil para muchos de estos análisis es delimitar la "
+           "en la RM [2]. Un paso previo útil para muchos de estos análisis es delimitar la "
            "**región articular**: restringir el análisis a la línea articular y al hueso subcondral adyacente "
            "reduce la influencia de estructuras irrelevantes y permite cuantificar lesiones dentro de una región "
            "estandarizada. El obstáculo principal es la falta de datos anotados: el único conjunto público "
-           "identificado con RM de ASI (Gut, 2022) contiene nueve volúmenes de pacientes con sacroileítis y "
+           "identificado con RM de ASI [4] contiene nueve volúmenes de pacientes con sacroileítis y "
            "ninguna máscara de segmentación, y anotar volúmenes completos a mano es costoso.")
     w.para("Este proyecto, desarrollado en colaboración con la Fundación Santa Fe de Bogotá (FSFB), aborda ambos "
            "problemas. Desde el punto de vista de negocio (impacto clínico) busca: (a) facilitar la delimitación "
@@ -516,48 +579,48 @@ def build() -> Path:
            "modelo, todo con código abierto.")
 
     # --- 2. estado del arte
-    w.h1("2. Revisión del estado del arte")
+    w.h1("II. Revisión del estado del arte")
     w.para("**Aprendizaje profundo en RM de ASI.** La mayoría de los trabajos se enfoca en la clasificación. "
-           "Bressem et al. (2022) entrenaron una red con cohortes multicéntricas para detectar cambios "
+           "Bressem et al. [2] entrenaron una red con cohortes multicéntricas para detectar cambios "
            "inflamatorios y estructurales indicativos de EspAax, con un área bajo la curva ROC (AUC) de 0,94 para "
-           "cambios inflamatorios. La segmentación ha recibido menos atención: Li et al. (2024) propusieron una "
+           "cambios inflamatorios. La segmentación ha recibido menos atención: Li et al. [10] propusieron una "
            "2.5D-Attention U-Net, que combina rasgos convolucionales 2D y 3D, para segmentar metaplasia grasa en RM "
            "de ASI con datos de 706 pacientes de dos centros (validación cruzada de cuatro particiones en uno y 20 "
            "pacientes del otro como prueba externa), y obtuvieron un Dice de 81,86 ± 1,55 % en validación interna "
            "y 85,44 ± 6,09 % en la prueba externa. Además, con la asistencia del modelo el Dice de un residente de "
            "radiología pasó de 75,70 % a 82,87 %, lo que ilustra el valor de la segmentación asistida. En cambio, "
            "no hay datos públicos anotados que permitan reproducir estudios de este tipo.")
-    w.para("**Modelos fundacionales para segmentación.** SAM (*Segment Anything Model*; Kirillov et al., 2023) se "
+    w.para("**Modelos fundacionales para segmentación.** SAM (*Segment Anything Model*) [8] se "
            "entrenó con más de mil millones de máscaras de imágenes naturales y segmenta a partir de indicaciones "
-           "(*prompts*) como puntos o cajas. MedSAM (Ma et al., 2024), su versión médica, lo ajustó con más de 1,5 "
+           "(*prompts*) como puntos o cajas. MedSAM [11], su versión médica, lo ajustó con más de 1,5 "
            "millones de pares imagen-máscara "
-           "médicos de diez modalidades. Mazurowski et al. (2023) evaluaron SAM en 19 conjuntos médicos y "
+           "médicos de diez modalidades. Mazurowski et al. [13] evaluaron SAM en 19 conjuntos médicos y "
            "encontraron un desempeño muy variable (intersección sobre la unión, IoU, entre 0,11 en RM de columna y 0,87 "
            "en radiografía de "
            "cadera), mejor con cajas que con puntos y peor en objetos de bordes ambiguos. Estos modelos son "
            "candidatos naturales para acelerar la anotación, pero sus salidas no pueden tomarse como referencia "
            "sin revisión humana, y su utilidad para la ASI no ha sido reportada.")
-    w.para("**Aprendizaje con pocos datos.** La U-Net (Ronneberger et al., 2015) se diseñó para aprovechar pocas "
+    w.para("**Aprendizaje con pocos datos.** La U-Net [16] se diseñó para aprovechar pocas "
            "imágenes anotadas mediante una arquitectura codificador-decodificador con conexiones de salto y "
-           "aumento de datos. nnU-Net (Isensee et al., 2021) mostró que una configuración estandarizada del "
+           "aumento de datos. nnU-Net [7] mostró que una configuración estandarizada del "
            "preprocesamiento y el entrenamiento supera a muchos métodos especializados. Con muestras pequeñas, "
            "las particiones deben hacerse por paciente, porque los cortes de un mismo volumen están "
-           "correlacionados, y conviene reportar la variabilidad entre particiones (Maier-Hein et al., 2024).")
+           "correlacionados, y conviene reportar la variabilidad entre particiones [12].")
     w.para("**Brecha.** No existe un flujo abierto que, partiendo de datos públicos sin máscaras, combine la "
            "anotación asistida por modelos fundacionales con una red de segmentación entrenada con pocos "
            "pacientes para la ASI, y que cuantifique el esfuerzo de corrección. Este trabajo busca cubrir esa "
            "brecha y dejar un procedimiento que pueda evaluarse después con la cohorte de la FSFB.")
 
     # --- 3. metodología
-    w.h1("3. Metodología")
+    w.h1("III. Metodología")
     w.para("Siguiendo el proceso de aprendizaje a partir de datos, el trabajo se organizó en cinco fases "
-           "(Figura 1): (1) entendimiento del problema y de los datos (secciones 1 y 3.1); (2) preparación de los "
-           "datos y construcción de la referencia mediante anotación asistida (3.2 y 3.3); (3) modelado (3.4); "
-           "(4) evaluación (3.5 y 4), y (5) despliegue (3.7 y 4.3).")
+           "(Fig. 1): (1) entendimiento del problema y de los datos (secciones I y III-A); (2) preparación de los "
+           "datos y construcción de la referencia mediante anotación asistida (III-B y III-C); (3) modelado (III-D); "
+           "(4) evaluación (III-E y IV), y (5) despliegue (III-G y IV-C).")
     w.figure("fig_pipeline.png", "Fases del proceso de aprendizaje. Arriba, construcción de la referencia "
-             "(anotación asistida); abajo, entrenamiento, evaluación y despliegue del modelo.", 14.5)
-    w.h2("3.1. Datos")
-    w.para(f"Se usaron los nueve volúmenes de ASI del conjunto *Knee and sacroiliac joints MRI scans* (Gut, 2022; "
+             "(anotación asistida); abajo, entrenamiento, evaluación y despliegue del modelo.", 16.0, wide=True)
+    w.h2("A. Datos")
+    w.para(f"Se usaron los nueve volúmenes de ASI del conjunto *Knee and sacroiliac joints MRI scans* [4] ("
            "licencia CC BY 4.0), descargados con un script que verifica el tamaño y el hash SHA-256 de cada "
            f"archivo. Cada volumen es un archivo .raw de 16 bits *big-endian* de 400 × 400 píxeles con 18 a 24 "
            f"cortes ({n_slices} cortes en total); la geometría se lee del nombre del archivo. La inspección visual "
@@ -572,13 +635,13 @@ def build() -> Path:
            "heterogeneidad de intensidades, las lesiones que alteran el aspecto de la articulación, los vasos que "
            "la cruzan en los cortes anteriores y la dificultad de identificar la línea articular en los cortes "
            "más posteriores.")
-    w.h2("3.2. Preprocesamiento")
+    w.h2("B. Preprocesamiento")
     w.para("Cada volumen se reconstruyó como un arreglo (cortes, alto, ancho), se recortó a los percentiles 0,5 y "
            "99,5 de su propia distribución de intensidades y se escaló a [0, 1]. También se exportó a NIfTI "
            "(formato estándar de imágenes médicas volumétricas) para revisarlo en visores y se generaron hojas de "
            "revisión con recortes ampliados de cada "
            "articulación y rejilla de coordenadas, que se usaron para ubicar las cajas y revisar las máscaras.")
-    w.h2("3.3. Anotación asistida y protocolo de corrección")
+    w.h2("C. Anotación asistida y protocolo de corrección")
     w.para("**Criterio de anotación.** Se segmentó la *región periarticular* de cada ASI: la línea articular y el "
            "hueso subcondral adyacente del sacro y del ilion, en los cortes donde la interfaz sacro-ilíaca es "
            "identificable. Se excluyeron partes blandas, vasos y vísceras, y las dos articulaciones se rotularon "
@@ -587,7 +650,7 @@ def build() -> Path:
            f"({fmt(boxes, 0) if boxes else PENDING} cajas en total) y se interpolaron linealmente en los cortes "
            "intermedios (103 cortes con indicación). Las mismas cajas se dieron a SAM y a MedSAM en su versión "
            "ViT-B (codificador *Vision Transformer* base), sin reentrenarlos, mediante la biblioteca *Transformers* "
-           "(Wolf et al., 2020), umbralizando la probabilidad en 0,5. Se verificó que el preprocesamiento "
+           "[18], umbralizando la probabilidad en 0,5. Se verificó que el preprocesamiento "
            "coincidiera con el original de MedSAM: una de las versiones publicadas del modelo usa la normalización "
            "de ImageNet (el gran conjunto de imágenes naturales con que se preentrenan muchas redes) y pesos "
            "distintos, por lo que se usó la versión que reproduce el checkpoint oficial (escalado "
@@ -607,23 +670,23 @@ def build() -> Path:
            "a 1) y la distancia de Hausdorff al percentil 95 (HD95, error de borde). La revisión visual y las "
            "correcciones se hicieron con apoyo de un asistente de inteligencia artificial (IA), sin validación de "
            "un radiólogo, por lo que la referencia debe entenderse como un *estándar de plata*." + review_sentence())
-    w.h2("3.4. Modelo de segmentación")
-    w.para("Se usó una U-Net (Figura 2a) con codificador ResNet18 (red residual de 18 capas; He et al., 2016) "
+    w.h2("D. Modelo de segmentación")
+    w.para("Se usó una U-Net (Fig. 2a) con codificador ResNet18 (red residual de 18 capas) [5] "
            "preentrenado en ImageNet, implementada con "
-           "*segmentation_models_pytorch* (Iakubovskii, 2019) y decodificador ligero (canales 128-64-32-16-16, "
+           "*segmentation_models_pytorch* [6] y decodificador ligero (canales 128-64-32-16-16, "
            "12,5 M parámetros). La variante **2.5D** recibe los cortes z−1, z y z+1 como canales, lo que aporta "
            "contexto entre cortes sin el costo de una red 3D; la variante **2D** recibe el corte z replicado en "
            "los tres canales, de modo que ambas difieren solo en el contexto. Por restricciones de cómputo (solo "
            "procesador central, CPU, sin unidad gráfica, GPU), las imágenes se redujeron a 256 × 256 y las "
            "predicciones se reescalaron a 400 × 400 para la "
-           "evaluación. La función de pérdida combina entropía cruzada binaria y Dice suave (Milletari et al., "
-           "2016) con pesos iguales: la primera estabiliza el inicio del entrenamiento y la segunda compensa el "
+           "evaluación. La función de pérdida combina entropía cruzada binaria y Dice suave [14] "
+           "con pesos iguales: la primera estabiliza el inicio del entrenamiento y la segunda compensa el "
            "desbalance, ya que la articulación ocupa cerca del 1-2 % de cada corte. El aumento de datos "
-           "(Buslaev et al., 2020) incluyó volteo horizontal, transformaciones afines (±10°, escala 0,9-1,1, "
-           "traslación ±5 %), cambios de brillo, contraste y gamma, y ruido gaussiano. La Tabla 1 resume la "
+           "[3] incluyó volteo horizontal, transformaciones afines (±10°, escala 0,9-1,1, "
+           "traslación ±5 %), cambios de brillo, contraste y gamma, y ruido gaussiano. La Tabla I resume la "
            "configuración de entrenamiento.")
     w.figure("fig_model_deploy.png", "(a) U-Net 2.5D: tres cortes adyacentes forman los tres canales de entrada y "
-             "la red predice la máscara del corte central. (b) Arquitectura de despliegue de la aplicación.", 15.0)
+             "la red predice la máscara del corte central. (b) Arquitectura de despliegue de la aplicación.", 15.0, wide=True)
     hp_rows = [
         ["Optimizador", "AdamW, tasa 5·10⁻⁴, decaimiento 10⁻⁴, lote 8"],
         ["Planificador", "ReduceLROnPlateau sobre Dice de validación (factor 0,5, paciencia 4)"],
@@ -631,21 +694,21 @@ def build() -> Path:
         ["Postprocesado", "umbral 0,5 y conservación de las 2 componentes 3D mayores (≥ 200 vóxeles)"],
         ["Modelo desplegado", "ensamble (promedio de probabilidades) de los 3 modelos de la validación cruzada"],
     ]
-    w.table(["Parámetro", "Valor"], hp_rows, "Configuración de entrenamiento.", [4.5, 12.0], left_cols=(0, 1))
+    w.table(["Parámetro", "Valor"], hp_rows, "Configuración de entrenamiento.", [2.6, 6.2], left_cols=(0, 1))
     w.para("La paciencia de 8 épocas equivale al doble de la paciencia del planificador, de modo que el modelo "
            "tiene al menos una reducción de la tasa de aprendizaje antes de detenerse; se eligió así porque el "
            "Dice de validación se calcula sobre un solo paciente y fluctúa entre épocas. De hecho, durante el "
-           "entrenamiento se observaron caídas bruscas y transitorias del Dice de validación (Figura 5), por lo "
+           "entrenamiento se observaron caídas bruscas y transitorias del Dice de validación (Fig. 5), por lo "
            "que en lugar de reentrenar un modelo final a ciegas con los nueve pacientes se desplegó el ensamble "
            "de los tres modelos de la validación cruzada, cada uno seleccionado por parada temprana, como hace "
-           "nnU-Net (Isensee et al., 2021).")
-    w.h2("3.5. Validación y métricas")
+           "nnU-Net [7].")
+    w.h2("E. Validación y métricas")
     w.para("Se usó validación cruzada de tres particiones a nivel de paciente: en cada partición, tres pacientes "
            "se reservaron para prueba y, de los seis restantes, uno se usó para validación (parada temprana) y "
            "cinco para entrenamiento. Así, ningún corte de un paciente aparece a la vez en entrenamiento y prueba, "
            "y cada paciente se evalúa una vez con un modelo que no lo vio. Las particiones fueron idénticas para "
            "las variantes 2D y 2.5D, lo que permite una comparación pareada. Las métricas se calcularon por "
-           "volumen a la resolución original (Taha y Hanbury, 2015): Dice (métrica principal), intersección sobre "
+           "volumen a la resolución original [17]: Dice (métrica principal), intersección sobre "
            "la unión (IoU), sensibilidad, precisión y HD95 en píxeles (promedio de los cortes con ambas máscaras), "
            "además del Dice por articulación y la exactitud para decidir qué cortes contienen la articulación. Se "
            "reportan la media y la desviación estándar (DE) entre pacientes, un intervalo de confianza (IC) del "
@@ -653,13 +716,13 @@ def build() -> Path:
            "contrastaron con la prueba de rangos con signo de Wilcoxon, con carácter exploratorio dado n = 9. Como "
            "ablación, se repitió la validación cruzada de la U-Net 2.5D sin el preentrenamiento en ImageNet, con "
            "las mismas particiones y el mismo presupuesto de épocas.")
-    w.h2("3.6. Herramientas")
-    w.para("Python 3.13, PyTorch 2.15 (Paszke et al., 2019), Transformers 5.23, segmentation_models_pytorch 0.6, "
-           "Albumentations 2.0, NumPy, SciPy, scikit-image, nibabel, matplotlib y Gradio 6 (Abid et al., 2019). "
+    w.h2("F. Herramientas")
+    w.para("Python 3.13, PyTorch 2.15 [15], Transformers 5.23, segmentation_models_pytorch 0.6, "
+           "Albumentations 2.0, NumPy, SciPy, scikit-image, nibabel, matplotlib y Gradio 6 [1]. "
            "Todo se ejecutó en un portátil con CPU Intel Core Ultra 5 125H y 23 GB de RAM, sin GPU: MedSAM tardó "
            "entre 7 y 16 s por corte y cada época de entrenamiento entre 30 y 60 s.")
-    w.h2("3.7. Despliegue")
-    w.para("El ensamble se integró en una aplicación web con Gradio (Figura 2b). El usuario carga un volumen "
+    w.h2("G. Despliegue")
+    w.para("El ensamble se integró en una aplicación web con Gradio (Fig. 2b). El usuario carga un volumen "
            "(.raw del conjunto, NIfTI o una imagen 2D) o elige un ejemplo; el servidor normaliza el volumen, "
            "arma las entradas 2.5D, promedia las probabilidades de las tres U-Net, aplica el postprocesado y "
            "separa las articulaciones izquierda y derecha. La interfaz, en español y pensada para un usuario "
@@ -671,8 +734,8 @@ def build() -> Path:
            "que se trata de una herramienta académica y no de un dispositivo médico.")
 
     # --- 4. resultados
-    w.h1("4. Resultados")
-    w.h2("4.1. Anotación asistida")
+    w.h1("IV. Resultados")
+    w.h2("A. Anotación asistida")
     rows = []
     for model, name in (("sam", "SAM"), ("medsam", "MedSAM")):
         for stage, sname in (("inicial", "inicial"), ("auto", "+ postproceso")):
@@ -682,15 +745,13 @@ def build() -> Path:
             pp = agree_stat(model, stage, "precision")
             hh = agree_stat(model, stage, "hd95_px")
             rows.append([f"{name} {sname}", pm(*dd), pm(*ii), pm(*ss), pm(*pp), pm(*hh, nd=1)])
-    w.table(["Máscara", "Dice", "IoU", "Sensibilidad", "Precisión", "HD95 (px)"], rows,
-            "Acuerdo de las máscaras iniciales con la referencia corregida (media ± DE de 9 volúmenes). "
-            "Las mismas cajas se usaron para ambos modelos.", [3.6, 2.6, 2.6, 2.6, 2.6, 2.6])
+    # la tabla (a todo el ancho) va después del párrafo para que los títulos no queden sueltos antes del salto
     if eff is not None:
         corr_cases = ", ".join(c.replace("SIJ_", "P") for c in eff.loc[eff.ops_manuales > 0, "caso"])
         added = f"{int(eff['vox_anadidos'].sum()):,}".replace(",", ".")
         removed = f"{int(eff['vox_eliminados'].sum()):,}".replace(",", ".")
         w.para(f"MedSAM produjo bandas coherentes a lo largo de la articulación en la mayoría de los cortes y un "
-               f"acuerdo con la referencia mucho mayor que SAM (Tabla {w.ntab}). Con "
+               f"acuerdo con la referencia mucho mayor que SAM (Tabla {roman(w.ntab + 1)}). Con "
                f"{boxes} cajas se obtuvieron máscaras para 103 cortes; tras la revisión, {sl_ref} cortes quedaron "
                f"con articulación en la referencia. Se registraron {ops_total} operaciones manuales en {sl_corr} "
                f"cortes ({pct(sl_corr, sl_ref)}) de {n_cases_corr} pacientes ({corr_cases}); los demás no "
@@ -702,10 +763,13 @@ def build() -> Path:
                "que cruza la articulación en cortes anteriores (paciente 5) o tejido blando en el extremo superior "
                "(paciente 9); y (iii) en los cortes más posteriores del paciente 5 la interfaz no era identificable "
                "y esos cortes se excluyeron. SAM, con las mismas cajas, produjo máscaras más delgadas y "
-               "fragmentadas que se adherían a lesiones brillantes o al ala ilíaca (Figura 3).")
+               "fragmentadas que se adherían a lesiones brillantes o al ala ilíaca (Fig. 3).")
     else:
         w.para(f"{PENDING}: tabla de esfuerzo de corrección.")
-    sb, sc, si = (prompt_stat("sam", p)[0] for p in ("box", "center", "ideal"))
+    w.table(["Máscara", "Dice", "IoU", "Sensibilidad", "Precisión", "HD95 (px)"], rows,
+            "Acuerdo de las máscaras iniciales con la referencia corregida (media ± DE de 9 volúmenes). "
+            "Las mismas cajas se usaron para ambos modelos.", [3.6, 2.6, 2.6, 2.6, 2.6, 2.6], wide=True)
+    sb, sc, si =(prompt_stat("sam", p)[0] for p in ("box", "center", "ideal"))
     mb, mc, mi = (prompt_stat("medsam", p)[0] for p in ("box", "center", "ideal"))
     n_js = None
     if None not in (sb, sc, si, mb, mc, mi):
@@ -715,9 +779,9 @@ def build() -> Path:
         w.table(["Modelo", "Caja", "Un clic en el centro de la caja", "Un clic ideal"], rows,
                 f"Dice por tipo de indicación en los mismos {n_js} pares articulación-corte (media ± DE entre "
                 "pacientes). Para los clics se muestra el modo de salida más favorable de cada modelo.",
-                [3.0, 4.2, 4.6, 4.2])
+                [1.6, 2.4, 2.5, 2.3])
         if sb > max(sc, si) and mb > max(mc, mi):
-            txt = (f"Las cajas superaron a un clic en ambos modelos (Tabla {w.ntab}). Con SAM, un clic en el centro "
+            txt = (f"Las cajas superaron a un clic en ambos modelos (Tabla {roman(w.ntab)}). Con SAM, un clic en el centro "
                    f"de la caja bajó el Dice de {fmt(sb)} a {fmt(sc)}, e incluso el clic ideal se quedó en "
                    f"{fmt(si)}; ")
             if (mb - max(mc, mi)) > 2 * (sb - max(sc, si)):
@@ -725,13 +789,13 @@ def build() -> Path:
                         "un clic), es decir, MedSAM solo funcionó bien guiado por cajas. ")
             else:
                 txt += f"con MedSAM pasó de {fmt(mb)} con caja a {fmt(mc)} y {fmt(mi)} con un clic. "
-            txt += ("Esto concuerda con lo reportado para SAM por Mazurowski et al. (2023) y justifica el uso de "
+            txt += ("Esto concuerda con lo reportado para SAM por Mazurowski et al. [13] y justifica el uso de "
                     "cajas en el flujo de anotación. La comparación dentro de MedSAM está sesgada a favor de la caja, "
                     "porque la referencia se construyó a partir de esas máscaras")
             txt += (", aunque ese sesgo no explica que con un clic MedSAM quede muy por debajo de SAM."
                     if max(mc, mi) < max(sc, si) - 0.1 else ".")
         else:
-            txt = (f"La Tabla {w.ntab} compara los tipos de indicación: con SAM, caja {fmt(sb)}, clic central "
+            txt = (f"La Tabla {roman(w.ntab)} compara los tipos de indicación: con SAM, caja {fmt(sb)}, clic central "
                    f"{fmt(sc)} y clic ideal {fmt(si)}; con MedSAM, {fmt(mb)}, {fmt(mc)} y {fmt(mi)}, "
                    "respectivamente (la referencia proviene de MedSAM con caja, lo que favorece esa combinación).")
         w.para(txt)
@@ -739,7 +803,7 @@ def build() -> Path:
              "(línea discontinua) y referencia corregida (aqua). Arriba (P3), MedSAM rellena la caja izquierda e "
              "incluye hueso sacro alejado de la línea articular, y la referencia se obtuvo con una caja ajustada; "
              "abajo (P6), la máscara inicial de MedSAM ya cumple el criterio.", 11.0)
-    w.h2("4.2. Segmentación automática con U-Net")
+    w.h2("B. Segmentación automática con U-Net")
     rows = []
     for mode, name in (("2d", "U-Net 2D"), ("2.5d", "U-Net 2.5D")):
         for var, vname in (("cruda", "sin postproceso"), ("post", "con postproceso")):
@@ -749,9 +813,6 @@ def build() -> Path:
         rows.append(["U-Net 2.5D sin preentrenar, con postproceso (ablación)",
                      *[pm(*abl_stat(m)) for m in ("dice", "iou", "sensibilidad", "precision")],
                      pm(*abl_stat("hd95_px"), nd=1)])
-    w.table(["Modelo", "Dice", "IoU", "Sensibilidad", "Precisión", "HD95 (px)"], rows,
-            "Desempeño en prueba (validación cruzada de 3 particiones por paciente; media ± DE de 9 pacientes, "
-            "cada uno evaluado con el modelo que no lo vio).", [4.0, 2.5, 2.5, 2.5, 2.5, 2.5])
     if R.cv is not None and R.test is not None:
         t = R.test[R.test.variante == "post"].iloc[0]
         fold = R.cv[R.cv.variante == "post"].groupby(["modo", "fold"])["dice"].mean().unstack(0)
@@ -766,9 +827,9 @@ def build() -> Path:
             lo, hi = ci_of(name)
             return PENDING if lo is None else f"IC 95 %: {fmt(lo)} a {fmt(hi)}"
 
-        w.para(f"La Tabla {w.ntab} resume el desempeño en prueba. La U-Net 2.5D con postproceso obtuvo un Dice "
+        w.para(f"La Tabla {roman(w.ntab + 1)} resume el desempeño en prueba. La U-Net 2.5D con postproceso obtuvo un Dice "
                f"medio de {pm(*d25)} ({ci_txt('25d')}) y la 2D de {pm(*d2)} ({ci_txt('2d')}). La 2.5D fue mejor en "
-               f"{int(t.pacientes_25d_mejor)} de 9 pacientes (Figura 4), con una diferencia media de "
+               f"{int(t.pacientes_25d_mejor)} de 9 pacientes (Fig. 4), con una diferencia media de "
                f"{fmt(t.dif_media)} ({ci_txt('dif_25d_2d')}; Wilcoxon W = {fmt(t.wilcoxon_W, 1)}, "
                f"p = {fmt(t.p_valor)}). Por partición, "
                f"el Dice medio de la 2.5D fue {', '.join(fmt(v) for v in f25)}, lo que da una idea de la "
@@ -778,7 +839,7 @@ def build() -> Path:
                f"red detectó la articulación en casi todos los cortes de la referencia (sensibilidad "
                f"{fmt(c_sens[0])}), pero también la marcó en cortes que la referencia excluye (especificidad "
                f"{pm(*c_spec)}), sobre todo en los extremos anterior y posterior, donde el criterio de anotación es "
-               "más ambiguo." + pos_sentence() + " La Figura 6 muestra los pacientes con mejor, mediano y peor Dice.")
+               "más ambiguo." + pos_sentence() + " La Fig. 6 muestra los pacientes con mejor, mediano y peor Dice.")
         extra = []
         if R.abl is not None and R.abl_test is not None:
             a = R.abl_test.iloc[0]
@@ -809,23 +870,27 @@ def build() -> Path:
             w.para(" ".join(extra))
     else:
         w.para(f"{PENDING}: resultados de la validación cruzada.")
+    # tabla a todo el ancho después del texto, para no dejar el título de la subsección suelto
+    w.table(["Modelo", "Dice", "IoU", "Sensibilidad", "Precisión", "HD95 (px)"], rows,
+            "Desempeño en prueba (validación cruzada de 3 particiones por paciente; media ± DE de 9 pacientes, "
+            "cada uno evaluado con el modelo que no lo vio).", [4.0, 2.5, 2.5, 2.5, 2.5, 2.5], wide=True)
     w.figure("fig_cv_dice.png", "Dice en prueba por paciente para la U-Net 2D (amarillo) y 2.5D (violeta); las "
              "líneas unen los resultados del mismo paciente.", 13.0)
     w.figure("fig_learning_curves.png", "Curvas de entrenamiento por partición: pérdida de entrenamiento y Dice "
              "de validación (el punto marca la época elegida por parada temprana).", 14.0)
     w.figure("fig_unet_examples.png", "Predicciones de la U-Net 2.5D (violeta) frente a la referencia (aqua) en "
-             "los pacientes con mejor, mediano y peor Dice, en el corte con mayor área de referencia.", 13.5)
-    w.h2("4.3. Aplicación desplegada")
+             "los pacientes con mejor, mediano y peor Dice, en el corte con mayor área de referencia.", 15.0, wide=True)
+    w.h2("C. Aplicación desplegada")
     w.figure("fig_app.png", "Aplicación web: carga del volumen, resumen con la confianza de la red, visor por corte "
              "con la segmentación superpuesta (azul: izquierda, naranja: derecha de la imagen), opción de mapa de "
              "probabilidad y área segmentada por corte.", 13.5)
-    w.para("La Figura 7 muestra la aplicación, que procesa un volumen de unos 20 cortes en unos 6 s en CPU y está "
+    w.para("La Fig. 7 muestra la aplicación, que procesa un volumen de unos 20 cortes en unos 6 s en CPU y está "
            "disponible en "
            "[[URL del Space de Hugging Face]]. El código completo, con instrucciones para reproducir cada etapa, "
-           "está en [[URL del repositorio de GitHub]].")
+           "está en https://github.com/YefranC/segmentacion-asi-rm.")
 
     # --- 4.4 cumplimiento de objetivos
-    w.h2("4.4. Cumplimiento de objetivos")
+    w.h2("D. Cumplimiento de objetivos")
     lo25, _hi25 = ci_of("25d")
     folds_txt = PENDING
     if R.cv is not None:
@@ -853,13 +918,13 @@ def build() -> Path:
         ["(vii) Validación externa FSFB (opcional)", "Métricas en una cohorte independiente",
          "No realizada: no se contó con la cohorte de la FSFB durante el semestre", "No realizado"],
     ]
-    w.para(f"La Tabla {w.ntab + 1} contrasta los objetivos específicos planteados en la propuesta (Etapa 1) con "
+    w.para(f"La Tabla {roman(w.ntab + 1)} contrasta los objetivos específicos planteados en la propuesta (Etapa 1) con "
            "los indicadores obtenidos.")
     w.table(["Objetivo", "Indicador", "Resultado", "Estado"], obj_rows,
-            "Cumplimiento de los objetivos específicos.", [4.0, 3.6, 7.0, 1.9], font=8, left_cols=(0, 1, 2))
+            "Cumplimiento de los objetivos específicos.", [4.0, 3.6, 8.6, 1.9], font=8, left_cols=(0, 1, 2), wide=True)
 
     # --- 5. discusión
-    w.h1("5. Discusión")
+    w.h1("V. Discusión")
     w.para("**Fortalezas.** El flujo produjo una referencia con poco esfuerzo humano: ocho cajas por volumen y "
            "correcciones concentradas en pocos cortes. Registrar cada corrección como una operación hace la "
            "referencia reproducible y auditable, y permite medir el aporte del asistente, algo que rara vez se "
@@ -868,7 +933,7 @@ def build() -> Path:
     w.para("**Debilidades.** La referencia no fue validada por un radiólogo y proviene de MedSAM corregido; la "
            "U-Net aprende, por tanto, a reproducir ese estándar de plata y hereda sus sesgos, como el ancho "
            f"variable de la banda entre pacientes. El Dice obtenido ({fmt(d25[0])}) es inferior al de Li et al. "
-           "(2024) (0,82 a 0,85), aunque las tareas no son comparables: ese trabajo segmentó otra estructura "
+           "[10] (0,82 a 0,85), aunque las tareas no son comparables: ese trabajo segmentó otra estructura "
            "(metaplasia grasa) con un conjunto mucho mayor de dos centros y anotación radiológica, mientras que aquí "
            "cada modelo se entrenó con cinco pacientes. Decidir en qué cortes empieza y termina la articulación es "
            "subjetivo en los extremos, y es justamente allí donde se concentran los falsos positivos de la red, lo "
@@ -888,7 +953,7 @@ def build() -> Path:
            "obliga a priorizar modelos ligeros y resoluciones moderadas.")
 
     # --- 6. conclusiones
-    w.h1("6. Conclusiones y trabajo futuro")
+    w.h1("VI. Conclusiones y trabajo futuro")
     w.para("Se construyó un flujo completo y abierto para segmentar la región periarticular de la ASI en RM a "
            "partir de datos públicos sin máscaras. MedSAM, guiado con cajas, resultó un asistente de anotación "
            "útil: con pocas cajas produjo máscaras que en la mayoría de los cortes cumplían el criterio, y sus "
@@ -911,60 +976,62 @@ def build() -> Path:
            "las indicaciones; (iv) comparar con nnU-Net y con resoluciones mayores usando GPU; y (v) añadir la "
            "detección de edema dentro de la región segmentada.")
 
-    # --- referencias
+    # --- referencias (estilo IEEE; la plantilla del curso pide ordenarlas alfabéticamente por autor, y las citas
+    # del texto usan esta numeración: [1] Abid ... [18] Wolf)
     w.h1("Referencias")
     refs = [
-        "Abid, A., Abdalla, A., Abid, A., Khan, D., Alfozan, A., & Zou, J. (2019). Gradio: Hassle-free sharing and "
-        "testing of ML models in the wild. *arXiv:1906.02569*.",
-        "Bressem, K. K., Adams, L. C., Proft, F., et al. (2022). Deep learning detects changes indicative of axial "
-        "spondyloarthritis at MRI of sacroiliac joints. *Radiology, 305*(3), 655–665. "
-        "https://doi.org/10.1148/radiol.212526",
-        "Buslaev, A., Iglovikov, V. I., Khvedchenya, E., Parinov, A., Druzhinin, M., & Kalinin, A. A. (2020). "
-        "Albumentations: Fast and flexible image augmentations. *Information, 11*(2), 125. "
-        "https://doi.org/10.3390/info11020125",
-        "Gut, D. (2022). *Knee and sacroiliac joints MRI scans* (Version 1) [Data set]. Mendeley Data. "
-        "https://doi.org/10.17632/425fcppvkn.1",
-        "He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. En "
-        "*Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition* (pp. 770–778).",
-        "Iakubovskii, P. (2019). *Segmentation Models Pytorch* [Software]. GitHub. "
+        "A. Abid, A. Abdalla, A. Abid, D. Khan, A. Alfozan y J. Zou, “Gradio: Hassle-free sharing and testing of "
+        "ML models in the wild,” *arXiv:1906.02569*, 2019.",
+        "K. K. Bressem, L. C. Adams, F. Proft *et al.*, “Deep learning detects changes indicative of axial "
+        "spondyloarthritis at MRI of sacroiliac joints,” *Radiology*, vol. 305, no. 3, pp. 655–665, 2022, "
+        "doi: 10.1148/radiol.212526.",
+        "A. Buslaev, V. I. Iglovikov, E. Khvedchenya, A. Parinov, M. Druzhinin y A. A. Kalinin, “Albumentations: "
+        "Fast and flexible image augmentations,” *Information*, vol. 11, no. 2, p. 125, 2020, "
+        "doi: 10.3390/info11020125.",
+        "D. Gut, “Knee and sacroiliac joints MRI scans,” Mendeley Data, versión 1, 2022. [En línea]. "
+        "Disponible: https://doi.org/10.17632/425fcppvkn.1",
+        "K. He, X. Zhang, S. Ren y J. Sun, “Deep residual learning for image recognition,” en *Proc. IEEE Conf. "
+        "Computer Vision and Pattern Recognition (CVPR)*, 2016, pp. 770–778.",
+        "P. Iakubovskii, “Segmentation Models Pytorch,” GitHub, 2019. [En línea]. Disponible: "
         "https://github.com/qubvel-org/segmentation_models.pytorch",
-        "Isensee, F., Jaeger, P. F., Kohl, S. A. A., Petersen, J., & Maier-Hein, K. H. (2021). nnU-Net: A "
-        "self-configuring method for deep learning-based biomedical image segmentation. *Nature Methods, 18*, "
-        "203–211. https://doi.org/10.1038/s41592-020-01008-z",
-        "Kirillov, A., Mintun, E., Ravi, N., Mao, H., Rolland, C., Gustafson, L., Xiao, T., Whitehead, S., Berg, "
-        "A. C., Lo, W.-Y., Dollár, P., & Girshick, R. (2023). Segment Anything. En *Proceedings of the IEEE/CVF "
-        "International Conference on Computer Vision* (pp. 4015–4026). https://doi.org/10.1109/ICCV51070.2023.00371",
-        "Lambert, R. G. W., Bakker, P. A. C., van der Heijde, D., et al. (2016). Defining active sacroiliitis on "
-        "MRI for classification of axial spondyloarthritis: Update by the ASAS MRI working group. *Annals of the "
-        "Rheumatic Diseases, 75*(11), 1958–1963. https://doi.org/10.1136/annrheumdis-2015-208642",
-        "Li, X., Lin, Y., Xie, Z., Lu, Z., Song, L., Ye, Q., Wang, M., Fang, X., He, Y., Chen, H., et al. (2024). "
-        "Automatic segmentation of fat metaplasia on sacroiliac joint MRI using deep learning. *Insights into "
-        "Imaging, 15*, 93. https://doi.org/10.1186/s13244-024-01659-y",
-        "Ma, J., He, Y., Li, F., Han, L., You, C., & Wang, B. (2024). Segment anything in medical images. "
-        "*Nature Communications, 15*, 654. https://doi.org/10.1038/s41467-024-44824-z",
-        "Maier-Hein, L., Reinke, A., Godau, P., et al. (2024). Metrics reloaded: Recommendations for image "
-        "analysis validation. *Nature Methods, 21*, 195–212. https://doi.org/10.1038/s41592-023-02151-z",
-        "Mazurowski, M. A., Dong, H., Gu, H., Yang, J., Konz, N., & Zhang, Y. (2023). Segment anything model for "
-        "medical image analysis: An experimental study. *Medical Image Analysis, 89*, 102918. "
-        "https://doi.org/10.1016/j.media.2023.102918",
-        "Milletari, F., Navab, N., & Ahmadi, S.-A. (2016). V-Net: Fully convolutional neural networks for "
-        "volumetric medical image segmentation. En *2016 Fourth International Conference on 3D Vision* "
-        "(pp. 565–571). https://doi.org/10.1109/3DV.2016.79",
-        "Paszke, A., Gross, S., Massa, F., et al. (2019). PyTorch: An imperative style, high-performance deep "
-        "learning library. En *Advances in Neural Information Processing Systems 32* (pp. 8024–8035).",
-        "Ronneberger, O., Fischer, P., & Brox, T. (2015). U-Net: Convolutional networks for biomedical image "
-        "segmentation. En *Medical Image Computing and Computer-Assisted Intervention – MICCAI 2015* "
-        "(pp. 234–241). Springer. https://doi.org/10.1007/978-3-319-24574-4_28",
-        "Taha, A. A., & Hanbury, A. (2015). Metrics for evaluating 3D medical image segmentation: Analysis, "
-        "selection, and tool. *BMC Medical Imaging, 15*, 29. https://doi.org/10.1186/s12880-015-0068-x",
-        "Wolf, T., Debut, L., Sanh, V., et al. (2020). Transformers: State-of-the-art natural language "
-        "processing. En *Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing: "
-        "System Demonstrations* (pp. 38–45). https://doi.org/10.18653/v1/2020.emnlp-demos.6",
+        "F. Isensee, P. F. Jaeger, S. A. A. Kohl, J. Petersen y K. H. Maier-Hein, “nnU-Net: A self-configuring "
+        "method for deep learning-based biomedical image segmentation,” *Nature Methods*, vol. 18, pp. 203–211, "
+        "2021, doi: 10.1038/s41592-020-01008-z.",
+        "A. Kirillov, E. Mintun, N. Ravi, H. Mao, C. Rolland, L. Gustafson *et al.*, “Segment anything,” en "
+        "*Proc. IEEE/CVF Int. Conf. Computer Vision (ICCV)*, 2023, pp. 4015–4026, "
+        "doi: 10.1109/ICCV51070.2023.00371.",
+        "R. G. W. Lambert, P. A. C. Bakker, D. van der Heijde *et al.*, “Defining active sacroiliitis on MRI for "
+        "classification of axial spondyloarthritis: Update by the ASAS MRI working group,” *Annals of the "
+        "Rheumatic Diseases*, vol. 75, no. 11, pp. 1958–1963, 2016, doi: 10.1136/annrheumdis-2015-208642.",
+        "X. Li, Y. Lin, Z. Xie, Z. Lu, L. Song, Q. Ye *et al.*, “Automatic segmentation of fat metaplasia on "
+        "sacroiliac joint MRI using deep learning,” *Insights into Imaging*, vol. 15, p. 93, 2024, "
+        "doi: 10.1186/s13244-024-01659-y.",
+        "J. Ma, Y. He, F. Li, L. Han, C. You y B. Wang, “Segment anything in medical images,” *Nature "
+        "Communications*, vol. 15, p. 654, 2024, doi: 10.1038/s41467-024-44824-z.",
+        "L. Maier-Hein, A. Reinke, P. Godau *et al.*, “Metrics reloaded: Recommendations for image analysis "
+        "validation,” *Nature Methods*, vol. 21, pp. 195–212, 2024, doi: 10.1038/s41592-023-02151-z.",
+        "M. A. Mazurowski, H. Dong, H. Gu, J. Yang, N. Konz y Y. Zhang, “Segment anything model for medical image "
+        "analysis: An experimental study,” *Medical Image Analysis*, vol. 89, p. 102918, 2023, "
+        "doi: 10.1016/j.media.2023.102918.",
+        "F. Milletari, N. Navab y S.-A. Ahmadi, “V-Net: Fully convolutional neural networks for volumetric medical "
+        "image segmentation,” en *Proc. 4th Int. Conf. 3D Vision (3DV)*, 2016, pp. 565–571, "
+        "doi: 10.1109/3DV.2016.79.",
+        "A. Paszke, S. Gross, F. Massa *et al.*, “PyTorch: An imperative style, high-performance deep learning "
+        "library,” en *Advances in Neural Information Processing Systems 32*, 2019, pp. 8024–8035.",
+        "O. Ronneberger, P. Fischer y T. Brox, “U-Net: Convolutional networks for biomedical image segmentation,” "
+        "en *Medical Image Computing and Computer-Assisted Intervention (MICCAI)*, Springer, 2015, pp. 234–241, "
+        "doi: 10.1007/978-3-319-24574-4_28.",
+        "A. A. Taha y A. Hanbury, “Metrics for evaluating 3D medical image segmentation: Analysis, selection, and "
+        "tool,” *BMC Medical Imaging*, vol. 15, p. 29, 2015, doi: 10.1186/s12880-015-0068-x.",
+        "T. Wolf, L. Debut, V. Sanh *et al.*, “Transformers: State-of-the-art natural language processing,” en "
+        "*Proc. 2020 Conf. Empirical Methods in Natural Language Processing: System Demonstrations*, 2020, "
+        "pp. 38–45, doi: 10.18653/v1/2020.emnlp-demos.6.",
     ]
-    for ref in refs:
-        p = w.para(ref, indent=False, size=9, after=2, align=WD_ALIGN_PARAGRAPH.LEFT)
+    for i, ref in enumerate(refs, 1):
+        p = w.para(f"[{i}]\t{ref}", indent=False, size=8, after=1, align=WD_ALIGN_PARAGRAPH.LEFT)
         p.paragraph_format.left_indent = Cm(0.6)
         p.paragraph_format.first_line_indent = Cm(-0.6)
+        p.paragraph_format.tab_stops.add_tab_stop(Cm(0.6))
 
     return w.save()
 
