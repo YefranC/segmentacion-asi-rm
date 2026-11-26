@@ -20,25 +20,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from sij.prompts import JOINTS, boxes_for_case, load_prompts  # noqa: E402
-from sij.samseg import PromptSegmenter, SliceEmbedding  # noqa: E402
+from sij.samseg import PromptSegmenter  # noqa: E402
 
 PROMPTS = ROOT / "data" / "prompts" / "prompts.json"
-
-
-def load_or_embed(seg: PromptSegmenter, vol01: np.ndarray, case: str, z: int, cache_dir: Path) -> SliceEmbedding:
-    f = cache_dir / f"{case}_z{z:02d}.pt"
-    if f.exists():
-        d = torch.load(f, weights_only=True)
-        return SliceEmbedding(d["emb"].float(), d["orig"], d["resh"], seg.to_rgb(vol01[z]))
-    se = seg.embed(vol01[z])
-    torch.save({"emb": se.emb.half(), "orig": se.original_size, "resh": se.reshaped_size}, f)
-    return se
 
 
 def run_model(name: str, cases: list[str], prompts: dict, threads: int) -> list[dict]:
@@ -55,7 +44,8 @@ def run_model(name: str, cases: list[str], prompts: dict, threads: int) -> list[
         probs = {j: np.zeros(vol01.shape, np.float16) for j in JOINTS}
         t0 = time.time()
         for z in sorted(boxes):
-            se = load_or_embed(seg, vol01, case, z, cache_dir)
+            # embed_cached mueve el embedding al dispositivo del modelo (CPU o GPU) al leerlo de la caché
+            se = seg.embed_cached(vol01, case, z, cache_dir)
             js = [j for j in JOINTS if j in boxes[z]]
             p = seg.predict(se, [boxes[z][j] for j in js])
             for k, j in enumerate(js):
