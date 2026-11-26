@@ -415,7 +415,7 @@ def build():
     picture(s, demo if demo.exists() else FIG / "fig_app.png", 0.6, 1.7, h=5.1, name="App (demo animada)")
     steps = [("Cargar", "volumen .raw, NIfTI o imagen, o un ejemplo"),
              ("Segmentar", "ensamble de 3 U-Net 2.5D, ~6 s por volumen en CPU"),
-             ("Revisar", "visor por corte, opacidad, área por corte"),
+             ("Revisar", "hallazgos con semáforo de confianza y visor por corte"),
              ("Descargar", "máscara NIfTI con izquierda/derecha")]
     for i, (h, b) in enumerate(steps):
         y = 1.9 + i * 1.05
@@ -424,9 +424,11 @@ def build():
         text(s, 9.5, y + 0.33, 3.3, 0.6, b, size=13, color=INK2)
     text(s, 8.85, 6.25, 4.0, 0.5, "[URL del Space] · [URL del repositorio]", size=12, color=ORANGE)
     footer(s, 8)
-    notes(s, "La aplicación está pensada para un usuario final: carga el volumen o elige un ejemplo, pulsa "
-             "Segmentar y en unos 6 segundos ve cada corte con la articulación delimitada, el área por corte y "
-             "puede descargar la máscara; también puede ver el mapa de probabilidad para saber dónde duda la red. "
+    notes(s, "La aplicación está pensada para un médico, con la paleta de la Fundación Santa Fe: carga el estudio "
+             "o elige un ejemplo, pulsa Segmentar y en unos segundos ve los hallazgos en tarjetas (cortes con "
+             "articulación, tamaño de cada lado y un semáforo con la confianza de la red) y cada corte con la "
+             "articulación delimitada; puede ver el mapa de probabilidad para saber dónde duda la red y descargar "
+             "la máscara. "
              "[Aquí hacemos la demo en vivo; si no hay conexión, la animación de esta diapositiva muestra la app "
              "funcionando.] Está publicada en Hugging Face Spaces y también corre con Docker.")
 

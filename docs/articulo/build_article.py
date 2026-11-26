@@ -725,10 +725,13 @@ def build() -> Path:
     w.para("El ensamble se integró en una aplicación web con Gradio (Fig. 2b). El usuario carga un volumen "
            "(.raw del conjunto, NIfTI o una imagen 2D) o elige un ejemplo; el servidor normaliza el volumen, "
            "arma las entradas 2.5D, promedia las probabilidades de las tres U-Net, aplica el postprocesado y "
-           "separa las articulaciones izquierda y derecha. La interfaz, en español y pensada para un usuario "
-           "clínico, muestra cada corte con la segmentación superpuesta (con control de opacidad) o con el mapa de "
-           "probabilidad de la red, el área segmentada por corte, un resumen con el tamaño de la región y la "
-           "confianza media, y un botón para descargar la máscara en NIfTI. Los pesos se guardan en media precisión (unos 25 MB por modelo) y la "
+           "asigna cada componente a la articulación izquierda o derecha según su centroide. La interfaz, en "
+           "español, pensada para un usuario clínico y con la paleta institucional de la FSFB, sigue tres pasos "
+           "numerados (estudio, hallazgos y visor): resume los hallazgos en tarjetas (cortes con articulación, "
+           "tamaño de cada lado y confianza media de la red con un semáforo alta/media/baja), muestra cada corte "
+           "con la segmentación superpuesta (con control de opacidad) o con el mapa de probabilidad de la red, "
+           "grafica el área segmentada por corte, advierte cuando la geometría del volumen no coincide con la de "
+           "entrenamiento y permite descargar la máscara en NIfTI. Los pesos se guardan en media precisión (unos 25 MB por modelo) y la "
            "inferencia de un volumen de 20 cortes tarda unos 6 s en CPU, por lo que la aplicación se publica en Hugging Face Spaces "
            "(instancia gratuita de CPU) e incluye un Dockerfile para ejecutarla localmente. La interfaz advierte "
            "que se trata de una herramienta académica y no de un dispositivo médico.")
@@ -881,15 +884,18 @@ def build() -> Path:
     w.figure("fig_unet_examples.png", "Predicciones de la U-Net 2.5D (violeta) frente a la referencia (aqua) en "
              "los pacientes con mejor, mediano y peor Dice, en el corte con mayor área de referencia.", 15.0, wide=True)
     w.h2("C. Aplicación desplegada")
-    w.figure("fig_app.png", "Aplicación web: carga del volumen, resumen con la confianza de la red, visor por corte "
-             "con la segmentación superpuesta (azul: izquierda, naranja: derecha de la imagen), opción de mapa de "
-             "probabilidad y área segmentada por corte.", 13.5)
+    # el párrafo va antes de la figura a todo el ancho para que el título no quede suelto antes del salto
     w.para("La Fig. 7 muestra la aplicación, que procesa un volumen de unos 20 cortes en unos 6 s en CPU y está "
            "disponible en "
            "[[URL del Space de Hugging Face]]. El código completo, con instrucciones para reproducir cada etapa, "
            "está en https://github.com/YefranC/segmentacion-asi-rm.")
+    w.figure("fig_app.png", "Aplicación web: (1) carga del estudio, (2) hallazgos en tarjetas con el semáforo de "
+             "confianza de la red y (3) visor por corte con la segmentación superpuesta (azul claro: lado izquierdo, "
+             "coral: lado derecho de la imagen), opción de mapa de probabilidad y área segmentada por corte.", 10.0,
+             wide=True)
 
     # --- 4.4 cumplimiento de objetivos
+    w.columns(1)  # título, frase y Tabla V a todo el ancho, para que no queden separados entre columnas
     w.h2("D. Cumplimiento de objetivos")
     lo25, _hi25 = ci_of("25d")
     folds_txt = PENDING
@@ -922,6 +928,7 @@ def build() -> Path:
            "los indicadores obtenidos.")
     w.table(["Objetivo", "Indicador", "Resultado", "Estado"], obj_rows,
             "Cumplimiento de los objetivos específicos.", [4.0, 3.6, 8.6, 1.9], font=8, left_cols=(0, 1, 2), wide=True)
+    w.columns(2)
 
     # --- 5. discusión
     w.h1("V. Discusión")

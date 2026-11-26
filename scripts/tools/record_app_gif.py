@@ -20,8 +20,16 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 PORT = 7864
 URL = f"http://127.0.0.1:{PORT}"
-CLIP = {"x": 100, "y": 160, "width": 1240, "height": 845}
 WIDTH = 960
+
+
+def cards_clip(page, pad: int = 12) -> dict:
+    """Recorte que abarca las dos tarjetas de la interfaz (estudio/hallazgos y visor)."""
+    boxes = [b for b in (c.bounding_box() for c in page.locator(".card").all()) if b]
+    x0, y0 = min(b["x"] for b in boxes) - pad, min(b["y"] for b in boxes) - pad
+    x1 = max(b["x"] + b["width"] for b in boxes) + pad
+    y1 = max(b["y"] + b["height"] for b in boxes) + pad
+    return {"x": x0, "y": y0, "width": x1 - x0, "height": y1 - y0}
 
 
 def wait_server(timeout=180):
@@ -42,21 +50,24 @@ def main() -> None:
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     frames: list[tuple[Image.Image, int]] = []
 
+    clip: dict = {}
+
     def grab(page, ms: int) -> None:
-        im = Image.open(io.BytesIO(page.screenshot(clip=CLIP))).convert("RGB")
+        im = Image.open(io.BytesIO(page.screenshot(clip=clip))).convert("RGB")
         frames.append((im.resize((WIDTH, round(im.height * WIDTH / im.width)), Image.LANCZOS), ms))
 
     try:
         assert wait_server(), "la app no respondió"
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="msedge", headless=True)
-            page = browser.new_page(viewport={"width": 1440, "height": 1130})
-            page.goto(URL, wait_until="domcontentloaded")
-            page.get_by_role("button", name="2. Segmentar").wait_for(timeout=60_000)
-            page.get_by_label("… o elige un caso de ejemplo").click()
+            page = browser.new_page(viewport={"width": 1440, "height": 1400})
+            page.goto(URL + "/?__theme=light", wait_until="domcontentloaded")
+            page.get_by_role("button", name="Segmentar", exact=True).wait_for(timeout=60_000)
+            page.get_by_label("… o elija un caso de ejemplo").click()
             page.get_by_role("option", name="SIJ_6.nii.gz").click()
             expect(page.get_by_text("Resultado: SIJ_6.nii.gz")).to_be_visible(timeout=180_000)
             page.wait_for_timeout(1500)
+            clip = cards_clip(page)
             grab(page, 2200)
             slider = page.locator("input[type=range]").first
             start = int(slider.input_value())

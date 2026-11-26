@@ -190,11 +190,17 @@ def stats(labels: np.ndarray, spacing) -> dict:
     return out
 
 
+# Colores de la paleta de la Fundación Santa Fe de Bogotá: azul claro (#5ac3f0) para la articulación del lado
+# izquierdo de la imagen y coral (#e16e5f) para la del derecho; se distinguen bien entre sí y sobre la RM en grises.
+COLOR_IZQ = (90, 195, 240)
+COLOR_DER = (225, 110, 95)
+
+
 def overlay(slice01: np.ndarray, lab: np.ndarray, alpha: float = 0.4, fill: bool = True) -> np.ndarray:
-    """RGB uint8 con izquierda (azul) y derecha (naranja) superpuestas."""
+    """RGB uint8 con izquierda (azul claro) y derecha (coral) superpuestas."""
     base = np.clip(slice01 * 255, 0, 255).astype(np.uint8)
     rgb = np.stack([base] * 3, axis=-1).astype(np.float32)
-    for v, col in ((1, (42, 120, 214)), (2, (235, 104, 52))):
+    for v, col in ((1, COLOR_IZQ), (2, COLOR_DER)):
         m = lab == v
         if not m.any():
             continue
@@ -206,8 +212,9 @@ def overlay(slice01: np.ndarray, lab: np.ndarray, alpha: float = 0.4, fill: bool
     return rgb.astype(np.uint8)
 
 
-# Escala secuencial perceptualmente uniforme (tipo "plasma"): morado = baja probabilidad, amarillo = alta.
-_RAMP = np.array([[13, 8, 135], [126, 3, 168], [204, 71, 120], [248, 149, 64], [240, 249, 33]], np.float32)
+# Escala secuencial con la paleta FSFB y luminosidad creciente: azul oscuro (#001698) = baja probabilidad,
+# aqua (#009dac) y verde (#a1d23f) intermedias, amarillo (#ffd772) = alta.
+_RAMP = np.array([[0, 22, 152], [0, 157, 172], [161, 210, 63], [255, 215, 114]], np.float32)
 
 
 def prob_overlay(slice01: np.ndarray, prob: np.ndarray, alpha: float = 0.6, thr: float = 0.05) -> np.ndarray:
