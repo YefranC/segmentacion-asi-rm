@@ -10,6 +10,7 @@ cada paciente. Es un análisis exploratorio: no se usa para elegir nada.
 Salidas: results/tables/calibration_25d.csv           (por tramo de probabilidad)
          results/tables/calibration_25d_summary.csv   (ECE)
          results/tables/tta_25d.csv                   (Dice con y sin TTA por paciente)
+         results/tables/tta_25d_summary.csv           (cambio medio, IC 95 % y Wilcoxon)
 """
 from __future__ import annotations
 
@@ -93,6 +94,20 @@ def tta(prob: dict[str, np.ndarray], ref: dict[str, np.ndarray]) -> pd.DataFrame
     return df
 
 
+def tta_summary(df: pd.DataFrame, n_boot: int = 10000, seed: int = 0) -> pd.DataFrame:
+    """Cambio medio de Dice con TTA, IC del 95 % por bootstrap sobre pacientes y prueba de Wilcoxon pareada."""
+    from scipy.stats import wilcoxon
+
+    x = df.cambio.to_numpy(float)
+    rng = np.random.default_rng(seed)
+    means = rng.choice(x, size=(n_boot, len(x)), replace=True).mean(axis=1)
+    lo, hi = np.percentile(means, [2.5, 97.5])
+    p = float(wilcoxon(df.dice_tta, df.dice).pvalue) if len(x) >= 6 and np.any(x != 0) else float("nan")
+    return pd.DataFrame([{"pacientes": len(x), "dice": df.dice.mean(), "dice_tta": df.dice_tta.mean(),
+                          "cambio_medio": x.mean(), "ci_low": lo, "ci_high": hi,
+                          "mejoran": int((x > 0).sum()), "p_valor": p}])
+
+
 def main() -> None:
     prob = {c: np.load(CV / f"pred_{c}.npz")["prob"].astype(np.float32) for c in CASES}
     ref = {c: np.load(DATA / "masks_ref" / f"{c}.npy") > 0 for c in CASES}
@@ -105,7 +120,9 @@ def main() -> None:
     df = tta(prob, ref)
     df.round(6).to_csv(TAB / "tta_25d.csv", index=False)
     if not df.empty:
-        print(f"TTA: cambio medio {df.cambio.mean():+.4f} en {len(df)} pacientes ({int((df.cambio > 0).sum())} mejoran)")
+        summ_tta = tta_summary(df)
+        summ_tta.round(6).to_csv(TAB / "tta_25d_summary.csv", index=False)
+        print(summ_tta.round(4).to_string(index=False))
 
 
 if __name__ == "__main__":

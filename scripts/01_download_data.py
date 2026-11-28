@@ -15,6 +15,7 @@ import hashlib
 import json
 import socket
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -63,14 +64,46 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
+def load_metadata(retries: int = 4, pause_s: float = 3.0) -> dict:
+    """Metadatos del dataset (lista de archivos, tamaños, SHA-256 y enlaces de descarga).
+
+    La API de Mendeley a veces responde con un cuerpo de error (p. ej. «dataset not found») aunque el dataset
+    exista. Por eso se reintenta, solo se guarda una respuesta válida y, si la API sigue fallando, se usa la copia
+    guardada en data/raw/dataset_metadata.json (los enlaces de descarga directa siguen funcionando)."""
+    cache = RAW_DIR / "dataset_metadata.json"
+    problem = ""
+    for attempt in range(1, retries + 1):
+        try:
+            meta = json.loads(http_get(API_URL))
+            if isinstance(meta, dict) and meta.get("files"):
+                if not cache.exists():  # la copia versionada sirve de respaldo; no se reescribe en cada ejecución
+                    cache.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+                return meta
+            problem = str(meta.get("error", meta) if isinstance(meta, dict) else meta)[:200]
+        except Exception as err:  # noqa: BLE001 - red caída o respuesta que no es JSON
+            problem = str(err)
+        print(f"La API de Mendeley no devolvió la lista de archivos (intento {attempt}/{retries}): {problem}")
+        if attempt < retries:
+            time.sleep(pause_s)
+    if cache.exists():
+        try:
+            meta = json.loads(cache.read_text(encoding="utf-8"))
+        except ValueError:
+            meta = {}
+        if isinstance(meta, dict) and meta.get("files"):
+            print(f"Se usan los metadatos guardados en {cache.relative_to(ROOT)}.")
+            return meta
+    raise SystemExit("No se pudieron obtener los metadatos del dataset. Vuelva a intentarlo en unos minutos; si "
+                     f"persiste, compruebe que el dataset siga publicado en https://data.mendeley.com/datasets/{DATASET_ID}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--force", action="store_true", help="re-descargar aunque exista")
     args = parser.parse_args()
 
     RAW_DIR.mkdir(parents=True, exist_ok=True)
-    meta = json.loads(http_get(API_URL))
-    (RAW_DIR / "dataset_metadata.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    meta = load_metadata()
 
     sij_files = sorted(
         (f for f in meta["files"] if f["filename"].startswith("SIJ_")),

@@ -54,7 +54,7 @@ registro reproducible; (2) entrenar una U-Net 2.5D que segmenta sin indicaciones
 
 **Cómo se ejecuta.** El notebook corre de principio a fin en un par de minutos en CPU con lo que trae el
 repositorio: las máscaras, las tablas de resultados, las probabilidades de prueba de la validación cruzada y tres
-volúmenes de ejemplo. No reentrena los modelos (en CPU la validación cruzada toma del orden de una hora por
+volúmenes de ejemplo; si los datos están descargados (`scripts/01` y `02`), usa los nueve. No reentrena los modelos (en CPU la validación cruzada toma del orden de una hora por
 variante); las celdas `RUN_*` permiten repetir los pasos costosos.
 """)
 
@@ -634,7 +634,8 @@ relativa** (comparar cortes o estudios), no como una probabilidad literal. Calib
 
 ### 7.4 Mapas de error
 Verde: acierto. Rojo: la red marcó de más (falso positivo). Azul: la red no marcó lo que la referencia sí (falso
-negativo). Se muestran los pacientes con imagen disponible, cada uno con el modelo que no lo vio.
+negativo). Se muestran los pacientes con peor, mediano y mejor Dice (o los que tengan imagen disponible), cada uno
+con el modelo que no lo vio.
 """)
 
 code("""
@@ -645,6 +646,8 @@ def mapa_error(sl, pred, ref):
     return np.clip(rgb, 0, 1)
 
 orden = sorted(VOLS, key=lambda c: recalc.loc[c, "dice"])            # del peor al mejor
+if len(orden) > 3:
+    orden = [orden[0], orden[len(orden) // 2], orden[-1]]            # peor, mediano y mejor
 fig, ax = plt.subplots(len(orden), 4, figsize=(12, 3.0 * len(orden)), squeeze=False)
 for r, c in enumerate(orden):
     ref, pred = REF[c] > 0, PRED[c]; con = np.nonzero(ref.any(axis=(1, 2)))[0]
@@ -659,10 +662,10 @@ plt.tight_layout()
 md("""
 **Lectura.** Se ven los tres patrones de error. (1) **Borde**: en el corte central la predicción cae sobre la
 articulación y el error está en los márgenes de la banda (rojo y azul); en una estructura tan delgada, un par de
-píxeles de diferencia ya reduce el Dice. (2) **Cortes de más**: en varios cortes anteriores o posteriores al rango de
-la referencia la red sigue marcando la articulación (todo rojo), donde el criterio de anotación decidió que ya no era
-identificable. (3) **Anatomía alterada**: en P3, el paciente con edema extenso y el de peor Dice, la red omite parte
-de la articulación (azul).
+píxeles de diferencia ya reduce el Dice. (2) **Cortes de más**: en cortes anteriores o posteriores al rango de la
+referencia la red puede seguir marcando la articulación (todo rojo), donde el criterio de anotación decidió que ya no
+era identificable. (3) **Anatomía alterada**: en P3, el paciente con edema extenso y el de peor Dice, la red omite
+parte de la articulación (azul).
 
 ### 7.5 Experimento exploratorio: aumento en la inferencia (TTA) con volteo horizontal
 La anatomía es aproximadamente simétrica, así que se puede promediar la predicción de la imagen y la de su reflejo.
@@ -687,15 +690,22 @@ tta = pd.DataFrame(filas); tta["cambio"] = tta["Dice con TTA"] - tta["Dice sin T
 display(tta.round(4).style.hide(axis="index"))
 print(f"cambio medio de Dice con TTA: {tta.cambio.mean():+.4f} en {len(tta)} pacientes; mejora en "
       f"{int((tta.cambio > 0).sum())} de {len(tta)} (mayor cambio: {tta.loc[tta.cambio.abs().idxmax(), 'paciente']}, "
-      f"{tta.cambio.abs().max():.3f}); cuesta ~{tta['segundos con TTA'].mean() / tta['segundos sin TTA'].mean():.1f}x el tiempo")
+      f"{tta.cambio[tta.cambio.abs().idxmax()]:+.3f}); cuesta ~{tta['segundos con TTA'].mean() / tta['segundos sin TTA'].mean():.1f}x el tiempo")
+if len(tta) >= 6:
+    lo, hi = boot_ci(tta.cambio); w = stats.wilcoxon(tta["Dice con TTA"], tta["Dice sin TTA"])
+    print(f"IC 95 % del cambio (bootstrap sobre pacientes): {lo:+.4f} a {hi:+.4f}; Wilcoxon pareado p = {w.pvalue:.3f} -> "
+          + ("el intervalo incluye el cero: no hay evidencia de que el TTA mejore" if lo <= 0 <= hi else "el intervalo excluye el cero"))
+else:
+    print("con menos de 6 pacientes no se calcula el intervalo: descargue los datos (scripts/01 y 02) para usar los 9")
 """)
 
 md("""
 **Lectura.** La columna «dif. máx. con la predicción guardada» confirma que los pesos desplegados reproducen las
-predicciones de la validación cruzada (la pequeña diferencia se debe a guardarlos en media precisión). El TTA tiende a
-mejorar el Dice, sobre todo en el caso más difícil, pero con tan pocos pacientes el resultado es solo indicativo y
-duplica el tiempo de inferencia; por eso **no se incorporó a la aplicación** ni a los resultados reportados. Es una
-mejora candidata que conviene evaluar en los nueve pacientes (basta descargar los datos y volver a ejecutar esta celda).
+predicciones de la validación cruzada (la pequeña diferencia se debe a guardarlos en media precisión). Con los nueve
+pacientes, el TTA sube el Dice en la mayoría, pero poco y no en todos (en alguno lo baja): el intervalo de confianza
+del cambio incluye el cero, así que **no hay evidencia de que mejore**, y duplica el tiempo de inferencia. Por eso no
+se incorporó a la aplicación ni a los resultados reportados. Es un buen ejemplo de por qué conviene evaluar con todos
+los pacientes: con solo tres, el efecto parecía el doble de grande.
 """)
 
 # ============================================================================================ 8. despliegue

@@ -988,16 +988,31 @@ def build() -> Path:
                          f"{fmt(float(cal_s.ece.iloc[0]))} sobre todos los vóxeles y de "
                          f"{fmt(float(cal_s.ece_sin_fondo.iloc[0]))} al excluir el fondo evidente, con probabilidad "
                          "menor que 0,05).")
+        tta_s = read_csv("tta_25d_summary.csv")
         if tta is not None and len(tta):
-            mejor = tta.loc[tta.cambio.idxmax()]
-            extra.append("**Aumento en la inferencia.** En los "
-                         f"{len(tta)} pacientes cuyo volumen estaba disponible ({lista_p(tta.caso)}), cada uno con el "
-                         "modelo que no lo vio, promediar la predicción con la de la imagen volteada cambió el Dice en "
-                         f"{fmt(float(tta.cambio.mean()))} de media (mejoró en {int((tta.cambio > 0).sum())} de "
-                         f"{len(tta)}; el mayor cambio, {fmt(float(mejor.cambio))}, se dio en "
-                         f"{mejor.caso.replace('SIJ_', 'P')}), al costo de duplicar el tiempo de inferencia. Con tan "
-                         "pocos pacientes el resultado es solo indicativo, y el TTA no se incorporó a los resultados "
-                         "reportados ni a la aplicación.")
+            mejor, peor = tta.loc[tta.cambio.idxmax()], tta.loc[tta.cambio.idxmin()]
+            quien = ("los nueve pacientes" if len(tta) == 9 else
+                     f"los {len(tta)} pacientes cuyo volumen estaba disponible ({lista_p(tta.caso)})")
+            txt = (f"**Aumento en la inferencia.** En {quien}, cada uno con el modelo que no lo vio, promediar la "
+                   "predicción con la de la imagen volteada cambió el Dice en "
+                   f"{fmt(float(tta.cambio.mean()))} de media: mejoró en {int((tta.cambio > 0).sum())} de {len(tta)} "
+                   f"(el mayor aumento, {fmt(float(mejor.cambio))}, en {mejor.caso.replace('SIJ_', 'P')})")
+            if peor.cambio < 0:
+                txt += f" y empeoró en el resto (hasta {fmt(float(peor.cambio))} en {peor.caso.replace('SIJ_', 'P')})"
+            if tta_s is not None and len(tta) >= 6:
+                r = tta_s.iloc[0]
+                nulo = r.ci_low <= 0 <= r.ci_high
+                txt += (f". El IC 95 % del cambio va de {fmt(float(r.ci_low))} a {fmt(float(r.ci_high))} (Wilcoxon "
+                        f"p = {fmt(float(r.p_valor))}), "
+                        + ("de modo que no hay evidencia de que el TTA mejore el resultado; como además duplica el "
+                           "tiempo de inferencia, no se incorporó a los resultados reportados ni a la aplicación."
+                           if nulo else
+                           "lo que sugiere una mejora pequeña, a costa de duplicar el tiempo de inferencia; no se "
+                           "incorporó a los resultados reportados ni a la aplicación."))
+            else:
+                txt += (", al costo de duplicar el tiempo de inferencia. Con tan pocos pacientes el resultado es solo "
+                        "indicativo, y el TTA no se incorporó a los resultados reportados ni a la aplicación.")
+            extra.append(txt)
         if extra:
             w.para(" ".join(extra))
     else:
@@ -1178,7 +1193,7 @@ def build() -> Path:
            "extremos de la articulación*: fijar un criterio explícito de inicio y fin y añadir una salida que "
            "decida qué cortes contienen la articulación; (4) *muestra pequeña y selección ruidosa del modelo*: "
            "ampliar el conjunto con casos anotados con este mismo flujo, usar más de un paciente de validación y "
-           "comparar con nnU-Net [7], con resoluciones mayores en GPU y con el aumento en la inferencia; (5) *esfuerzo de anotación*: ajustar "
+           "comparar con nnU-Net [7] y con resoluciones mayores en GPU; (5) *esfuerzo de anotación*: ajustar "
            "MedSAM con las máscaras corregidas o propagar la indicación entre cortes con modelos como SAM 2 [16]; "
            "(6) *confianza sobreestimada*: calibrar las probabilidades del modelo; y (7) *alcance clínico*: añadir "
            "la detección de edema dentro de la región segmentada.")
