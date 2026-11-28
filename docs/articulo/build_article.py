@@ -449,6 +449,10 @@ def build() -> Path:
     def pct(a, b):
         return PENDING if a is None or not b else f"{100 * a / b:.0f} %".replace(".", ",")
 
+    def lista_p(casos):
+        ps = [c.replace("SIJ_", "P") for c in casos]
+        return ps[0] if len(ps) == 1 else ", ".join(ps[:-1]) + " y " + ps[-1]
+
     def pct_txt(frac):
         return PENDING if frac is None else f"{fmt(100 * frac, 1)} %"
 
@@ -791,7 +795,10 @@ def build() -> Path:
            "95 % por *bootstrap* sobre pacientes y la media por partición; las diferencias entre variantes se "
            "contrastaron con la prueba de rangos con signo de Wilcoxon, con carácter exploratorio dado n = 9. Como "
            "ablación, se repitió la validación cruzada de la U-Net 2.5D sin el preentrenamiento en ImageNet, con "
-           "las mismas particiones y el mismo presupuesto de épocas.")
+           "las mismas particiones y el mismo presupuesto de épocas. Además, se analizó la calibración de las "
+           "probabilidades de la red (diagrama de fiabilidad con diez tramos y error de calibración esperado, ECE) "
+           "y, de forma exploratoria, el aumento en la inferencia (TTA, *test-time augmentation*) con volteo "
+           "horizontal.")
     w.para(f"La Tabla {roman(w.ntab + 1)} resume las principales decisiones de diseño y la característica del "
            "problema o de los datos que las justifica.")
     w.table(["Decisión", "Característica del problema o de los datos que la justifica"], [
@@ -971,6 +978,26 @@ def build() -> Path:
                          f"decisión entre 0,3 y 0,7 el Dice medio osciló entre {fmt(lo_t)} y {fmt(hi_t)}"
                          + (", de modo que el resultado no depende críticamente de ese parámetro." if stable
                             else ", lo que indica sensibilidad al umbral."))
+        cal, cal_s, tta = read_csv("calibration_25d.csv"), read_csv("calibration_25d_summary.csv"), read_csv("tta_25d.csv")
+        if cal is not None and cal_s is not None:
+            hi, top = cal.iloc[-2], cal.iloc[-1]
+            extra.append("**Calibración.** Las probabilidades de la red están sobreestimadas: entre los vóxeles a los "
+                         f"que asignó una probabilidad de {fmt(hi.tramo_inf, 1)} a {fmt(hi.tramo_sup, 1)}, solo el "
+                         f"{fmt(100 * hi.frac_real, 0)} % pertenecía a la referencia, y por encima de "
+                         f"{fmt(top.tramo_inf, 1)}, el {fmt(100 * top.frac_real, 0)} % (ECE de "
+                         f"{fmt(float(cal_s.ece.iloc[0]))} sobre todos los vóxeles y de "
+                         f"{fmt(float(cal_s.ece_sin_fondo.iloc[0]))} al excluir el fondo evidente, con probabilidad "
+                         "menor que 0,05).")
+        if tta is not None and len(tta):
+            mejor = tta.loc[tta.cambio.idxmax()]
+            extra.append("**Aumento en la inferencia.** En los "
+                         f"{len(tta)} pacientes cuyo volumen estaba disponible ({lista_p(tta.caso)}), cada uno con el "
+                         "modelo que no lo vio, promediar la predicción con la de la imagen volteada cambió el Dice en "
+                         f"{fmt(float(tta.cambio.mean()))} de media (mejoró en {int((tta.cambio > 0).sum())} de "
+                         f"{len(tta)}; el mayor cambio, {fmt(float(mejor.cambio))}, se dio en "
+                         f"{mejor.caso.replace('SIJ_', 'P')}), al costo de duplicar el tiempo de inferencia. Con tan "
+                         "pocos pacientes el resultado es solo indicativo, y el TTA no se incorporó a los resultados "
+                         "reportados ni a la aplicación.")
         if extra:
             w.para(" ".join(extra))
     else:
@@ -1120,8 +1147,8 @@ def build() -> Path:
            "entrenamiento; cualquier uso clínico exigiría validación con radiólogos y el trámite regulatorio "
            "correspondiente. En cuanto a la interpretabilidad, la salida es directamente inspeccionable (un "
            "contorno sobre la imagen) y se acompaña del mapa de probabilidad y de la confianza por corte, que "
-           "señalan dónde duda el modelo; esa confianza no se calibró, por lo que debe leerse como una señal "
-           "relativa. Por transparencia, el uso de IA en la anotación y en el desarrollo se declara al final del "
+           "señalan dónde duda el modelo; esa confianza está sobreestimada (sección IV-B), por lo que debe leerse "
+           "como una señal relativa y no como una probabilidad. Por transparencia, el uso de IA en la anotación y en el desarrollo se declara al final del "
            "documento, y cada corrección de las máscaras puede auditarse en el registro.")
     w.para("**Lecciones aprendidas.** Hay que verificar el preprocesamiento de los modelos publicados por terceros "
            "antes de usarlos, porque dos versiones con el mismo nombre pueden comportarse distinto. El tamaño de "
@@ -1151,9 +1178,9 @@ def build() -> Path:
            "extremos de la articulación*: fijar un criterio explícito de inicio y fin y añadir una salida que "
            "decida qué cortes contienen la articulación; (4) *muestra pequeña y selección ruidosa del modelo*: "
            "ampliar el conjunto con casos anotados con este mismo flujo, usar más de un paciente de validación y "
-           "comparar con nnU-Net [7] y con resoluciones mayores en GPU; (5) *esfuerzo de anotación*: ajustar "
+           "comparar con nnU-Net [7], con resoluciones mayores en GPU y con el aumento en la inferencia; (5) *esfuerzo de anotación*: ajustar "
            "MedSAM con las máscaras corregidas o propagar la indicación entre cortes con modelos como SAM 2 [16]; "
-           "(6) *confianza sin calibrar*: calibrar las probabilidades del modelo; y (7) *alcance clínico*: añadir "
+           "(6) *confianza sobreestimada*: calibrar las probabilidades del modelo; y (7) *alcance clínico*: añadir "
            "la detección de edema dentro de la región segmentada.")
 
     # --- referencias (estilo IEEE; la plantilla del curso pide ordenarlas alfabéticamente por autor, y las citas
@@ -1263,7 +1290,8 @@ def build() -> Path:
         ["Cajas frente a clic", "scripts/04b_prompt_comparison.py", "Comparación de tipos de indicación"],
         ["Entrenamiento", "scripts/05_train_cv.py", "Validación cruzada por paciente (2D, 2.5D y ablación)"],
         ["Modelo de despliegue", "scripts/06_train_final.py", "Ensamble de la validación cruzada"],
-        ["Análisis", "scripts/07_make_figures.py", "Figuras, intervalos de confianza y pruebas estadísticas"],
+        ["Análisis", "scripts/07_make_figures.py y 07b_extra_analyses.py",
+         "Figuras, intervalos de confianza, pruebas estadísticas, calibración y TTA"],
         ["Aplicación", "app/app.py", "Interfaz web local (también con Docker)"],
         ["Pruebas", "tests/ y scripts/tools/test_app_ui.py", "Entradas, coherencia con el pipeline e interfaz"],
         ["Artículo", "docs/articulo/build_article.py", "Este documento, con las cifras de las tablas de resultados"],
