@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import subprocess
 import sys
 import time
@@ -60,11 +61,10 @@ def main() -> None:
         assert wait_server(), "la app no respondió"
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="msedge", headless=True)
-            page = browser.new_page(viewport={"width": 1440, "height": 1400})
+            page = browser.new_page(viewport={"width": 1440, "height": 1900})
             page.goto(URL + "/?__theme=light", wait_until="domcontentloaded")
-            page.get_by_role("button", name="Segmentar", exact=True).wait_for(timeout=60_000)
-            page.get_by_label("… o elija un caso de ejemplo").click()
-            page.get_by_role("option", name="SIJ_6.nii.gz").click()
+            page.get_by_role("button", name="Analizar estudio", exact=True).wait_for(timeout=60_000)
+            page.get_by_role("button", name=re.compile(r"^Caso 2")).click()  # SIJ_6.nii.gz
             expect(page.get_by_text("Resultado: SIJ_6.nii.gz")).to_be_visible(timeout=180_000)
             page.wait_for_timeout(1500)
             clip = cards_clip(page)
@@ -77,7 +77,7 @@ def main() -> None:
                 slider.fill(str(z))
                 page.wait_for_timeout(700)
                 grab(page, 450)
-            page.get_by_label("Ver mapa de probabilidad (confianza de la red)").check()
+            page.get_by_label("Mapa de confianza").check()
             page.wait_for_timeout(1500)
             grab(page, 2600)
             browser.close()

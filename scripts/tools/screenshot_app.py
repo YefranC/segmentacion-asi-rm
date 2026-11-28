@@ -50,12 +50,12 @@ def main() -> None:
             raise RuntimeError("la app no respondió")
         with sync_playwright() as p:
             browser = p.chromium.launch(channel="msedge", headless=True)
-            page = browser.new_page(viewport={"width": 1440, "height": 1400}, device_scale_factor=1.5)
+            page = browser.new_page(viewport={"width": 1440, "height": 1900}, device_scale_factor=1.5)
             page.goto(URL + "/?__theme=light", wait_until="domcontentloaded")
-            page.get_by_role("button", name="Segmentar", exact=True).wait_for(timeout=60_000)
+            page.get_by_role("button", name="Analizar estudio", exact=True).wait_for(timeout=60_000)
             page.locator("input[type=file]").first.set_input_files(str(ROOT / "app" / "examples" / example))
             page.wait_for_timeout(1500)
-            page.get_by_role("button", name="Segmentar", exact=True).click()
+            page.get_by_role("button", name="Analizar estudio", exact=True).click()
             page.get_by_text("Cortes con articulación").first.wait_for(timeout=180_000)
             page.wait_for_timeout(2500)
             out = ROOT / "results" / "figures" / "fig_app.png"

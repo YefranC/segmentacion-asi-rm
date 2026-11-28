@@ -1,12 +1,13 @@
 """Prueba funcional de la interfaz (Playwright + Microsoft Edge del sistema).
 
-Verifica: (1) subir un NIfTI y segmentar, (2) elegir un ejemplo lo procesa solo y reemplaza el archivo
-subido, (3) el mapa de probabilidad cambia la imagen, (4) un PNG de un solo corte también funciona.
+Recorre lo que haría un usuario final: analizar sin estudio, cargar un NIfTI, pulsar un caso de ejemplo,
+cambiar de vista, navegar por los cortes, analizar un PNG de un corte y cargar un archivo no admitido.
 Guarda capturas en la carpeta indicada.  Uso: python scripts/tools/test_app_ui.py <carpeta_salida>
 """
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import time
@@ -54,42 +55,87 @@ def main() -> None:
             browser = p.chromium.launch(channel="msedge", headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 1130})
             page.goto(URL + "/?__theme=light", wait_until="domcontentloaded")
-            page.get_by_role("button", name="Segmentar", exact=True).wait_for(timeout=60_000)
+            analizar = page.get_by_role("button", name="Analizar estudio", exact=True)
+            analizar.wait_for(timeout=60_000)
+            upload = page.locator("input[type=file]").first
+            img_src = lambda: page.locator("#visor img").first.get_attribute("src")  # noqa: E731
 
-            # 1) subir NIfTI y segmentar
-            page.locator("input[type=file]").first.set_input_files(str(ROOT / "app" / "examples" / "SIJ_6.nii.gz"))
+            # 0) pulsar Analizar sin estudio: indica qué hacer, no falla
+            analizar.click()
+            expect(page.get_by_text("Primero cargue un estudio")).to_be_visible(timeout=30_000)
+            results.append("0 sin estudio: mensaje de orientación: OK")
+
+            # 1) cargar un NIfTI y analizarlo
+            upload.set_input_files(str(ROOT / "app" / "examples" / "SIJ_6.nii.gz"))
             page.wait_for_timeout(1200)
-            page.get_by_role("button", name="Segmentar", exact=True).click()
+            analizar.click()
             expect(page.get_by_text("Resultado: SIJ_6.nii.gz")).to_be_visible(timeout=180_000)
-            expect(page.get_by_text("Confianza media de la red")).to_be_visible()
+            expect(page.get_by_text("Confianza media del modelo")).to_be_visible()
+            expect(page.get_by_text("Lectura rápida")).to_be_visible()
+            expect(page.get_by_role("button", name="Descargar resumen (imagen)")).to_be_visible()
+            expect(page.get_by_role("button", name="Descargar máscara")).to_be_visible()
             page.screenshot(path=str(out / "1_nifti.png"))
-            results.append("1 NIfTI subido y segmentado: OK")
+            results.append("1 NIfTI cargado y analizado, con lectura rápida y descargas: OK")
 
-            # 2) elegir ejemplo: debe procesarse solo y limpiar el archivo subido
-            page.get_by_label("… o elija un caso de ejemplo").click()
-            page.get_by_role("option", name="SIJ_9_400_400_22_2_.raw").click()
+            # 2) caso de ejemplo: se analiza al pulsarlo y reemplaza el archivo cargado
+            page.get_by_role("button", name=re.compile(r"^Caso 3")).click()
             expect(page.get_by_text("Resultado: SIJ_9_400_400_22_2_.raw")).to_be_visible(timeout=180_000)
             expect(page.get_by_text("SIJ_6.nii.gz", exact=True)).to_have_count(0)
             page.screenshot(path=str(out / "2_ejemplo.png"))
-            results.append("2 ejemplo procesado al elegirlo y archivo subido reemplazado: OK")
+            results.append("2 caso de ejemplo analizado al pulsarlo y archivo cargado reemplazado: OK")
 
-            # 3) mapa de probabilidad
-            before = page.locator("img").nth(0).get_attribute("src")
-            page.get_by_label("Ver mapa de probabilidad (confianza de la red)").check()
+            # 3) vistas del visor: mapa de confianza e imagen original cambian la imagen
+            page.wait_for_timeout(1500)
+            base = img_src()
+            page.get_by_label("Mapa de confianza").check()
             page.wait_for_timeout(2500)
-            page.screenshot(path=str(out / "3_probabilidad.png"))
-            after = page.locator("img").nth(0).get_attribute("src")
-            results.append("3 mapa de probabilidad: " + ("OK (imagen cambió)" if before != after else "REVISAR"))
-            page.get_by_label("Ver mapa de probabilidad (confianza de la red)").uncheck()
+            page.screenshot(path=str(out / "3_confianza.png"))
+            conf = img_src()
+            page.get_by_label("Imagen original").check()
+            page.wait_for_timeout(2500)
+            orig = img_src()
+            page.get_by_label("Articulación delimitada").check()
+            page.wait_for_timeout(2500)
+            ok = len({base, conf, orig}) == 3
+            results.append("3 vistas (articulación, confianza, original): " + ("OK" if ok else "REVISAR"))
 
-            # 4) PNG de un solo corte
-            page.locator("input[type=file]").first.set_input_files(str(png))
+            # 4) navegación por cortes: los botones cambian el corte y su detalle
+            cap = page.locator(".slice-cap b").first
+            n0 = int(cap.inner_text().split()[1])
+            page.get_by_role("button", name="Siguiente ▶").click()
+            expect(cap).to_have_text(re.compile(rf"^Corte {n0 + 1} de"), timeout=30_000)
+            page.get_by_role("button", name="◀ Anterior").click()
+            expect(cap).to_have_text(re.compile(rf"^Corte {n0} de"), timeout=30_000)
+            page.get_by_role("button", name="◀ Anterior").click()
+            expect(cap).to_have_text(re.compile(rf"^Corte {n0 - 1} de"), timeout=30_000)
+            page.get_by_role("button", name="★ Corte principal").click()
+            expect(cap).to_have_text(re.compile(rf"^Corte {n0} de"), timeout=30_000)
+            results.append(f"4 navegación por cortes (anterior, siguiente, más representativo = {n0}): OK")
+
+            # 5) imagen PNG de un solo corte
+            upload.set_input_files(str(png))
             page.wait_for_timeout(1200)
-            page.get_by_role("button", name="Segmentar", exact=True).click()
+            analizar.click()
             expect(page.get_by_text("Resultado: SIJ_3_corte9.png")).to_be_visible(timeout=180_000)
-            page.screenshot(path=str(out / "4_png.png"))
+            page.screenshot(path=str(out / "5_png.png"))
             txt = " ".join(page.locator(".kpi.cortes").first.inner_text().split())
-            results.append(f"4 PNG de un corte: OK ({txt.strip()})")
+            results.append(f"5 PNG de un corte: OK ({txt.strip()})")
+
+            # 6) archivo que no es una imagen médica: mensaje claro en español, sin romper la interfaz
+            bad = out / "informe.pdf"
+            bad.write_bytes(b"%PDF-1.4 no es una resonancia")
+            page.locator('button[aria-label="Limpiar"], button[aria-label="Clear"]').first.click()  # quitar el PNG
+            upload.set_input_files(str(bad))
+            page.wait_for_timeout(1200)
+            analizar.click()
+            expect(page.get_by_text("Este tipo de archivo no se puede analizar")).to_be_visible(timeout=60_000)
+            page.screenshot(path=str(out / "6_archivo_invalido.png"))
+            results.append("6 archivo no admitido: mensaje claro: OK")
+
+            # 7) tras el error la app sigue funcionando
+            page.get_by_role("button", name=re.compile(r"^Caso 1")).click()
+            expect(page.get_by_text("Resultado: SIJ_3.nii.gz")).to_be_visible(timeout=180_000)
+            results.append("7 la app sigue funcionando después de un error: OK")
             browser.close()
     finally:
         proc.terminate()

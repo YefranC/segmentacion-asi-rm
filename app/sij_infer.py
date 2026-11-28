@@ -27,47 +27,94 @@ class Volume:
     name: str
 
 
+FORMATS_MSG = ("Formatos admitidos: volumen NIfTI (.nii o .nii.gz), volumen .raw del conjunto público de Gut "
+               "o una imagen de un corte (.png, .jpg).")
+MAX_VOXELS = 80_000_000   # ~300 cortes de 512 x 512: más que eso no es una RM de sacroilíacas y agotaría la memoria
+MIN_SIDE = 64
+
+
 def load_volume(path: str | Path) -> Volume:
-    """Lee .raw (formato Gut 2022), .nii/.nii.gz, .npz o una imagen 2D (png/jpg/tif)."""
+    """Lee .raw (formato Gut 2022), .nii/.nii.gz, .npz o una imagen 2D (png/jpg/tif) y la valida.
+
+    Los errores se devuelven como ValueError con un mensaje pensado para el usuario final."""
     path = Path(path)
     name = path.name
     low = name.lower()
     if low.endswith(".raw"):
         m = RAW_NAME.match(name)
         if not m:
-            raise ValueError("El nombre del .raw debe seguir el patrón TIPO_paciente_ancho_alto_cortes_2_.raw "
-                             "(p. ej. SIJ_3_400_400_18_2_.raw).")
+            raise ValueError("No se puede interpretar el archivo .raw: su nombre debe indicar el tamaño, con el "
+                             "patrón TIPO_paciente_ancho_alto_cortes_2_.raw (por ejemplo SIJ_3_400_400_18_2_.raw).")
         w, h, n, bpp = (int(m[k]) for k in ("w", "h", "n", "bpp"))
         if bpp != 2:
-            raise ValueError("Solo se admiten .raw de 16 bits.")
+            raise ValueError("Solo se admiten archivos .raw de 16 bits.")
+        if n * h * w > MAX_VOXELS:
+            raise ValueError("El volumen es demasiado grande para procesarlo.")
         buf = path.read_bytes()
         if len(buf) != w * h * n * 2:
-            raise ValueError(f"Tamaño inesperado ({len(buf)} bytes); se esperaban {w * h * n * 2}.")
+            raise ValueError("El contenido del archivo .raw no coincide con el tamaño que indica su nombre "
+                             f"({n} cortes de {h}×{w}); puede estar incompleto o renombrado.")
         data = np.frombuffer(buf, dtype=">u2").reshape(n, h, w).astype(np.float32)
-        return Volume(data, None, name)
-    if low.endswith((".nii", ".nii.gz")):
+        vol = Volume(data, None, name)
+    elif low.endswith((".nii", ".nii.gz")):
         import nibabel as nib
 
-        img = nib.load(str(path))
-        arr = np.asarray(img.dataobj, dtype=np.float32)
+        try:
+            img = nib.load(str(path))
+            arr = np.asarray(img.dataobj, dtype=np.float32)
+        except Exception as err:  # noqa: BLE001 - archivo dañado o que no es NIfTI
+            raise ValueError("No se pudo leer el archivo NIfTI; puede estar dañado o incompleto.") from err
         if arr.ndim == 4:
             arr = arr[..., 0]
         if arr.ndim == 2:
             arr = arr[:, :, None]
+        if arr.ndim != 3:
+            raise ValueError("El archivo NIfTI no contiene un volumen de imagen (se esperan 3 dimensiones).")
         zooms = tuple(float(s) for s in img.header.get_zooms()[:3])
-        spacing = zooms if all(s > 0 for s in zooms) and zooms != (1.0, 1.0, 1.0) else None
-        return Volume(arr.transpose(2, 1, 0), spacing, name)
-    if low.endswith(".npz"):
-        d = np.load(path)
-        return Volume(d["vol"].astype(np.float32), None, name)
-    if low.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")):
-        img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+        spacing = zooms if len(zooms) == 3 and all(s > 0 for s in zooms) and zooms != (1.0, 1.0, 1.0) else None
+        vol = Volume(arr.transpose(2, 1, 0), spacing, name)
+    elif low.endswith(".npz"):
+        try:
+            d = np.load(path)
+            key = "vol" if "vol" in d.files else d.files[0]
+            arr = np.asarray(d[key], dtype=np.float32)
+        except Exception as err:  # noqa: BLE001
+            raise ValueError("No se pudo leer el archivo .npz.") from err
+        if arr.ndim == 2:
+            arr = arr[None]
+        if arr.ndim != 3:
+            raise ValueError("El archivo .npz no contiene un volumen de imagen (se esperan 3 dimensiones).")
+        vol = Volume(arr, None, name)
+    elif low.endswith((".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")):
+        img = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_UNCHANGED)  # admite tildes en la ruta
         if img is None:
-            raise ValueError("No se pudo leer la imagen.")
+            raise ValueError("No se pudo leer la imagen; puede estar dañada.")
         if img.ndim == 3:
-            img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        return Volume(img.astype(np.float32)[None], None, name)
-    raise ValueError("Formato no soportado. Use .raw, .nii, .nii.gz, .npz, .png o .jpg.")
+            img = cv2.cvtColor(img, cv2.COLOR_BGRA2GRAY if img.shape[2] == 4 else cv2.COLOR_BGR2GRAY)
+        vol = Volume(img.astype(np.float32)[None], None, name)
+    elif low.endswith(".gz"):
+        raise ValueError(f"El archivo comprimido no es un NIfTI (.nii.gz). {FORMATS_MSG}")
+    elif low.endswith((".dcm", ".dicom", ".zip")):
+        raise ValueError("Todavía no se admiten estudios DICOM; conviértalo antes a NIfTI (por ejemplo con "
+                         f"dcm2niix o 3D Slicer). {FORMATS_MSG}")
+    else:
+        raise ValueError(f"Este tipo de archivo no se puede analizar. {FORMATS_MSG}")
+    return validate_volume(vol)
+
+
+def validate_volume(vol: Volume) -> Volume:
+    """Comprueba que el volumen sea procesable; reemplaza valores no finitos por cero."""
+    data = vol.data
+    n, h, w = data.shape
+    if n * h * w > MAX_VOXELS:
+        raise ValueError("El volumen es demasiado grande para procesarlo.")
+    if min(h, w) < MIN_SIDE and n < MIN_SIDE:
+        raise ValueError(f"La imagen es demasiado pequeña ({h}×{w} píxeles) para delimitar la articulación.")
+    if not np.isfinite(data).all():
+        data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0)
+    if float(data.max()) - float(data.min()) < 1e-6:
+        raise ValueError("La imagen está vacía (todos los píxeles tienen el mismo valor).")
+    return Volume(np.ascontiguousarray(data, dtype=np.float32), vol.spacing, vol.name)
 
 
 def normalize(vol: np.ndarray, p_low: float = 0.5, p_high: float = 99.5) -> np.ndarray:
@@ -131,8 +178,17 @@ class SIJSegmenter:
         st = stats(labels, vol.spacing)
         st["avisos"] = check_volume(vol.data)
         st["confianza_media"] = float(prob[mask].mean()) if mask.any() else 0.0
+        # confianza por corte (probabilidad media dentro de la región) y cortes que conviene revisar
+        conf = [float(prob[z][mask[z]].mean()) if mask[z].any() else None for z in range(mask.shape[0])]
+        st["confianza_corte"] = conf
+        st["cortes_revisar"] = [z for z, c in enumerate(conf) if c is not None and c < CONF_BAJA]
         st["segundos"] = time.time() - t0
         return {"vol01": vol01, "prob": prob, "labels": labels, "stats": st}
+
+
+# Umbrales del semáforo de confianza (probabilidad media de la red dentro de la región segmentada)
+CONF_ALTA = 0.80
+CONF_BAJA = 0.65
 
 
 def split_sides(mask: np.ndarray) -> np.ndarray:
@@ -239,3 +295,90 @@ def save_mask_nifti(labels: np.ndarray, path: str | Path, spacing=None) -> Path:
                           np.diag([sp[0], sp[1], sp[2], 1.0]))
     nib.save(img, str(path))
     return Path(path)
+
+
+def confidence_label(c: float) -> tuple[str, str]:
+    """(clave, texto) del semáforo de confianza."""
+    if c >= CONF_ALTA:
+        return "alta", "alta"
+    if c >= CONF_BAJA:
+        return "media", "media"
+    return "baja", "baja"
+
+
+def summary_sheet(vol01: np.ndarray, labels: np.ndarray, name: str, st: dict, max_panels: int = 12,
+                  panel: int = 300) -> np.ndarray:
+    """Hoja resumen (RGB uint8) para guardar o imprimir: cabecera con los hallazgos y una rejilla con los cortes
+    donde se delimitó la articulación (hasta ``max_panels``, repartidos de forma uniforme)."""
+    import unicodedata
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    # Fuente con tildes: se prueba con las habituales de Windows y Linux; si no hay ninguna, se usa la fuente
+    # integrada de Pillow (sin tildes) y el texto se escribe sin ellas.
+    ttf = None
+    for cand in ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"):
+        try:
+            ImageFont.truetype(cand, 12)
+            ttf = cand
+            break
+        except OSError:
+            continue
+
+    def font(size: int):
+        if ttf:
+            return ImageFont.truetype(ttf, size)
+        try:
+            return ImageFont.load_default(size=size)
+        except TypeError:  # Pillow antiguo: fuente fija
+            return ImageFont.load_default()
+
+    def tx(text: str) -> str:
+        if ttf:
+            return text
+        plain = unicodedata.normalize("NFKD", text.replace("·", "-").replace("×", "x"))
+        return "".join(ch for ch in plain if not unicodedata.combining(ch))
+
+    n = labels.shape[0]
+    zs = [z for z in range(n) if labels[z].any()] or [n // 2]
+    if len(zs) > max_panels:
+        zs = [zs[i] for i in np.linspace(0, len(zs) - 1, max_panels).round().astype(int)]
+    cols = min(4, len(zs))
+    rows = int(np.ceil(len(zs) / cols))
+    pad, head, foot = 16, 132, 44
+    width = max(cols * panel + (cols + 1) * pad, 4 * panel + 5 * pad)
+    height = head + rows * (panel + 30) + pad + foot
+    sheet = Image.new("RGB", (width, height), "white")
+    d = ImageDraw.Draw(sheet)
+    ink, soft, blue = (40, 54, 69), (101, 113, 123), (0, 22, 152)
+
+    d.rectangle([0, 0, width, 8], fill=blue)
+    d.text((pad, 22), tx("Articulación sacroilíaca · resumen de la segmentación automática"), font=font(24),
+           fill=blue)
+    d.text((pad, 58), tx(f"Estudio: {name}   ·   {n} cortes de {labels.shape[1]}×{labels.shape[2]} píxeles"),
+           font=font(16), fill=ink)
+    line = f"Cortes con articulación: {st['cortes_con_asi']} de {n}"
+    if st["cortes_con_asi"] > 0:
+        line += f"   ·   Confianza media del modelo: {100 * st['confianza_media']:.0f} % " \
+                f"({confidence_label(st['confianza_media'])[1]})"
+    d.text((pad, 82), tx(line), font=font(16), fill=ink)
+    x = pad
+    for col, txt in ((COLOR_IZQ, "Lado izquierdo de la imagen"), (COLOR_DER, "Lado derecho de la imagen")):
+        d.ellipse([x, 110, x + 12, 122], fill=col)
+        d.text((x + 18, 106), txt, font=font(14), fill=soft)
+        x += 18 + int(d.textlength(txt, font=font(14))) + 24
+
+    for i, z in enumerate(zs):
+        r, c = divmod(i, cols)
+        x0 = pad + c * (panel + pad)
+        y0 = head + r * (panel + 30)
+        img = Image.fromarray(overlay(vol01[z], labels[z])).resize((panel, panel), Image.LANCZOS)
+        sheet.paste(img, (x0, y0))
+        conf = st.get("confianza_corte", [None] * n)[z]
+        cap = f"Corte {z + 1} de {n}" + (f"  ·  confianza {100 * conf:.0f} %" if conf is not None else "")
+        d.text((x0, y0 + panel + 5), tx(cap), font=font(14), fill=ink)
+
+    d.text((pad, height - foot + 12), tx("Herramienta académica de investigación: no es un dispositivo médico ni "
+           "reemplaza la valoración de un especialista. Delimita la anatomía; no indica sacroileítis."),
+           font=font(13), fill=soft)
+    return np.asarray(sheet)

@@ -319,6 +319,15 @@ class Writer:
             p.paragraph_format.first_line_indent = Cm(-0.45)
             self._runs(p, it)
 
+    def enum(self, items: list[str], size=None):
+        """Lista con sangría francesa; cada elemento trae su propio rótulo, p. ej. «(i) ...»."""
+        for it in items:
+            p = self.doc.add_paragraph()
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            p.paragraph_format.left_indent = Cm(0.75)
+            p.paragraph_format.first_line_indent = Cm(-0.4)
+            self._runs(p, it, size)
+
     def h1(self, text):
         self.doc.add_heading(text, level=1)
 
@@ -375,6 +384,8 @@ class Writer:
         line = {"val": "single", "sz": 6, "color": "000000"}
         thin = {"val": "single", "sz": 4, "color": "000000"}
         for i, row in enumerate([header] + rows):
+            tr_pr = t.rows[i]._tr.get_or_add_trPr()
+            tr_pr.append(OxmlElement("w:cantSplit"))  # una fila nunca se parte entre dos páginas
             for j, val in enumerate(row):
                 cell = t.rows[i].cells[j]
                 cell.width = Cm(widths_cm[j])
@@ -437,6 +448,12 @@ def build() -> Path:
 
     def pct(a, b):
         return PENDING if a is None or not b else f"{100 * a / b:.0f} %".replace(".", ",")
+
+    def pct_txt(frac):
+        return PENDING if frac is None else f"{fmt(100 * frac, 1)} %"
+
+    zero_lo = float(R.eda["frac_ceros"].min()) if R.eda is not None else None
+    zero_hi = float(R.eda["frac_ceros"].max()) if R.eda is not None else None
 
     # frase de comparación 2D vs 2.5D que depende de los resultados reales
     cmp_disc = PENDING
@@ -541,8 +558,10 @@ def build() -> Path:
     # --- 1. introducción
     w.h1("I. Introducción")
     w.para("La espondiloartritis axial (EspAax) es una enfermedad inflamatoria crónica que afecta principalmente "
-           "el esqueleto axial y se manifiesta con dolor lumbar de inicio temprano. Su diagnóstico suele retrasarse "
-           "años, en parte porque los cambios radiográficos aparecen tarde. La RM de las ASI permite detectar la "
+           "el esqueleto axial y se manifiesta con dolor lumbar de inicio temprano. Su diagnóstico suele retrasarse: "
+           "una revisión sistemática de 64 estudios estimó un retraso medio de 6,7 años entre el inicio de los "
+           "síntomas y el diagnóstico, sin mejoría a lo largo del tiempo [20], en parte porque los cambios "
+           "radiográficos aparecen tarde. La RM de las ASI permite detectar la "
            "inflamación antes que la radiografía: según el grupo de trabajo de RM de la *Assessment of "
            "SpondyloArthritis international Society* (ASAS), el edema de médula ósea en el "
            "hueso subcondral es el hallazgo que define la sacroileítis activa [9]. Sin embargo, "
@@ -555,23 +574,33 @@ def build() -> Path:
            "estandarizada. El obstáculo principal es la falta de datos anotados: el único conjunto público "
            "identificado con RM de ASI [4] contiene nueve volúmenes de pacientes con sacroileítis y "
            "ninguna máscara de segmentación, y anotar volúmenes completos a mano es costoso.")
-    w.para("Este proyecto, desarrollado en colaboración con la Fundación Santa Fe de Bogotá (FSFB), aborda ambos "
-           "problemas. Desde el punto de vista de negocio (impacto clínico) busca: (a) facilitar la delimitación "
-           "de la ASI en RM; (b) reducir el esfuerzo de construir segmentaciones mediante anotación asistida; "
-           "(c) generar una región de interés estandarizada para análisis posteriores de la sacroileítis; (d) "
-           "evaluar la viabilidad del aprendizaje profundo con pocos datos anotados, y (e) entregar un "
-           "procedimiento reproducible que la FSFB pueda evaluar en una cohorte independiente. El **objetivo "
-           "técnico general** es evaluar un flujo de anotación asistida por modelos fundacionales y de "
-           "segmentación automática con U-Net de la ASI en RM, en un escenario con pocos datos anotados. Los "
-           "**objetivos específicos** son: (i) preparar los volúmenes de RM; (ii) generar máscaras iniciales con "
-           "SAM y MedSAM, comparando cajas y puntos como indicación; (iii) corregirlas con un criterio definido y "
-           "cuantificar la corrección necesaria; (iv) entrenar una U-Net 2D y una 2.5D con validación a nivel de "
-           "paciente; (v) evaluar el desempeño con Dice como métrica principal y analizar su variabilidad entre "
-           "particiones y el riesgo de sobreajuste; (vi) integrar todo en un pipeline reproducible y desplegar el "
-           "modelo en una aplicación para un usuario final, y (vii) de forma opcional, evaluar el modelo en un "
-           "grupo independiente de pacientes (cohorte) de la FSFB. El trabajo se limita a segmentar la estructura "
-           "anatómica y no "
-           "diagnostica la sacroileítis.")
+    w.para("**Problema.** No existe una forma automática y reproducible de delimitar la región articular de la ASI "
+           "en RM, ni datos públicos anotados para construirla. Este proyecto, desarrollado en colaboración con la "
+           "Fundación Santa Fe de Bogotá (FSFB), aborda ambas carencias con un alcance acotado: segmenta la "
+           "estructura anatómica y no diagnostica la sacroileítis. Desde el punto de vista de negocio (impacto "
+           "clínico) busca: (a) facilitar la delimitación de la ASI en RM; (b) reducir el esfuerzo de construir "
+           "segmentaciones mediante anotación asistida; (c) generar una región de interés estandarizada para "
+           "análisis posteriores de la sacroileítis; (d) evaluar la viabilidad del aprendizaje profundo con pocos "
+           "datos anotados, y (e) entregar un procedimiento reproducible que la FSFB pueda evaluar en una cohorte "
+           "independiente.")
+    w.para("**Objetivos.** El objetivo general es evaluar un flujo de anotación asistida por modelos fundacionales "
+           "y de segmentación automática con U-Net de la ASI en RM, en un escenario con pocos datos anotados. Los "
+           "objetivos específicos, cada uno con un indicador verificable (su cumplimiento se contrasta en la "
+           "Tabla VIII), son:")
+    w.enum([
+        "(i) preparar los volúmenes de RM (volúmenes leídos y verificados);",
+        "(ii) generar máscaras iniciales con SAM y MedSAM, comparando cajas y puntos como indicación (Dice frente "
+        "a la referencia);",
+        "(iii) corregirlas con un criterio definido y cuantificar la corrección necesaria (cortes corregidos e "
+        "interacciones del anotador);",
+        "(iv) entrenar una U-Net 2D y una 2.5D con validación a nivel de paciente (ningún paciente compartido "
+        "entre entrenamiento y prueba);",
+        "(v) evaluar el desempeño con Dice como métrica principal y analizar su variabilidad entre particiones y "
+        "el riesgo de sobreajuste (Dice ± DE, intervalo de confianza y Dice por partición);",
+        "(vi) integrar todo en un pipeline reproducible y desplegar el modelo en una aplicación para un usuario "
+        "final (scripts ejecutables y aplicación funcional), y",
+        "(vii) de forma opcional, evaluar el modelo en una cohorte independiente de la FSFB (métricas externas).",
+    ])
     w.para("Las contribuciones son: un protocolo de anotación asistida reproducible, en el que cada corrección "
            "queda registrada y puede medirse; una comparación de SAM y MedSAM, guiados con cajas o con un clic, "
            "como asistentes de anotación para esta anatomía; una evaluación de la U-Net 2D frente a la 2.5D, con "
@@ -588,8 +617,11 @@ def build() -> Path:
            "de ASI con datos de 706 pacientes de dos centros (validación cruzada de cuatro particiones en uno y 20 "
            "pacientes del otro como prueba externa), y obtuvieron un Dice de 81,86 ± 1,55 % en validación interna "
            "y 85,44 ± 6,09 % en la prueba externa. Además, con la asistencia del modelo el Dice de un residente de "
-           "radiología pasó de 75,70 % a 82,87 %, lo que ilustra el valor de la segmentación asistida. En cambio, "
-           "no hay datos públicos anotados que permitan reproducir estudios de este tipo.")
+           "radiología pasó de 75,70 % a 82,87 %, lo que ilustra el valor de la segmentación asistida. Ambos "
+           "trabajos tienen dos límites para nuestro problema: el primero clasifica el estudio completo y no "
+           "produce una región de interés, y el segundo segmenta una lesión, no la articulación; además, dependen "
+           "de cohortes grandes anotadas por especialistas que no son públicas, por lo que no pueden reproducirse "
+           "ni reutilizarse.")
     w.para("**Modelos fundacionales para segmentación.** SAM (*Segment Anything Model*) [8] se "
            "entrenó con más de mil millones de máscaras de imágenes naturales y segmenta a partir de indicaciones "
            "(*prompts*) como puntos o cajas. MedSAM [11], su versión médica, lo ajustó con más de 1,5 "
@@ -597,19 +629,43 @@ def build() -> Path:
            "médicos de diez modalidades. Mazurowski et al. [13] evaluaron SAM en 19 conjuntos médicos y "
            "encontraron un desempeño muy variable (intersección sobre la unión, IoU, entre 0,11 en RM de columna y 0,87 "
            "en radiografía de "
-           "cadera), mejor con cajas que con puntos y peor en objetos de bordes ambiguos. Estos modelos son "
-           "candidatos naturales para acelerar la anotación, pero sus salidas no pueden tomarse como referencia "
-           "sin revisión humana, y su utilidad para la ASI no ha sido reportada.")
-    w.para("**Aprendizaje con pocos datos.** La U-Net [16] se diseñó para aprovechar pocas "
+           "cadera), mejor con cajas que con puntos y peor en objetos de bordes ambiguos. Más recientemente, SAM 2 "
+           "[16] extendió el modelo a video, con una memoria que propaga la máscara entre cuadros. Estos modelos "
+           "son candidatos naturales para acelerar la anotación, pero tienen tres límites: necesitan una "
+           "indicación por estructura (y, en SAM y MedSAM, por corte), de modo que no son automáticos; sus salidas "
+           "no pueden tomarse como referencia sin revisión humana, y su utilidad para la ASI —una estructura "
+           "delgada y de bordes ambiguos, el caso desfavorable según [13]— no ha sido reportada.")
+    w.para("**Aprendizaje con pocos datos.** La U-Net [17] se diseñó para aprovechar pocas "
            "imágenes anotadas mediante una arquitectura codificador-decodificador con conexiones de salto y "
            "aumento de datos. nnU-Net [7] mostró que una configuración estandarizada del "
            "preprocesamiento y el entrenamiento supera a muchos métodos especializados. Con muestras pequeñas, "
            "las particiones deben hacerse por paciente, porque los cortes de un mismo volumen están "
-           "correlacionados, y conviene reportar la variabilidad entre particiones [12].")
-    w.para("**Brecha.** No existe un flujo abierto que, partiendo de datos públicos sin máscaras, combine la "
-           "anotación asistida por modelos fundacionales con una red de segmentación entrenada con pocos "
-           "pacientes para la ASI, y que cuantifique el esfuerzo de corrección. Este trabajo busca cubrir esa "
-           "brecha y dejar un procedimiento que pueda evaluarse después con la cohorte de la FSFB.")
+           "correlacionados, y conviene reportar la variabilidad entre particiones [12]. Todos estos métodos "
+           "suponen que ya existen máscaras de referencia: resuelven el aprendizaje, pero no la falta de "
+           "anotaciones.")
+    w.para("**Brecha y ubicación del proyecto.** La Tabla I compara los trabajos anteriores. Unos necesitan "
+           "grandes cohortes anotadas que no están disponibles; otros reducen el esfuerzo de anotar, pero no son "
+           "automáticos ni se han evaluado en la ASI. No existe un flujo abierto que, partiendo de datos públicos "
+           "sin máscaras, combine la anotación asistida por modelos fundacionales con una red de segmentación "
+           "entrenada con pocos pacientes para la ASI, y que cuantifique el esfuerzo de corrección. Este trabajo se "
+           "ubica en esa intersección: usa los modelos fundacionales solo para construir la referencia y una red "
+           "compacta para segmentar sin indicaciones, y deja un procedimiento y unas máscaras públicas que pueden "
+           "evaluarse después con la cohorte de la FSFB.")
+    w.table(["Trabajo", "Tarea", "Datos", "Método y resultado", "Límite frente a este problema"], [
+        ["Bressem et al. [2]", "Clasificar cambios de EspAax", "Cohortes multicéntricas",
+         "Red convolucional; AUC 0,94", "Clasifica el estudio; no delimita la articulación"],
+        ["Li et al. [10]", "Segmentar metaplasia grasa", "706 pacientes, dos centros",
+         "2.5D-Attention U-Net; Dice 81,9 % y 85,4 %", "Segmenta una lesión; exige una cohorte grande anotada"],
+        ["Mazurowski et al. [13]", "Evaluar SAM en imagen médica", "19 conjuntos médicos",
+         "SAM con puntos y cajas; IoU 0,11 a 0,87", "No incluye la ASI ni entrena un modelo con las máscaras"],
+        ["Ma et al. [11]", "Segmentar con indicaciones (MedSAM)", "1,5 millones de pares imagen-máscara",
+         "SAM ajustado a diez modalidades médicas", "Una caja por estructura y corte; sin evaluar en la ASI"],
+        ["Isensee et al. [7]", "Segmentación supervisada (nnU-Net)", "Conjuntos con máscaras",
+         "U-Net autoconfigurada", "Supone máscaras de referencia; no resuelve su falta"],
+        ["**Este trabajo**", "Segmentar la región de la ASI", "9 volúmenes sin máscaras",
+         f"MedSAM y corrección; U-Net 2.5D, Dice {fmt(d25[0])}", "Referencia sin radiólogo; nueve pacientes"],
+    ], "Trabajos relacionados y ubicación de este proyecto.", [2.9, 3.9, 3.7, 4.4, 5.6], font=7.5,
+        left_cols=(0, 1, 2, 3, 4), wide=True)
 
     # --- 3. metodología
     w.h1("III. Metodología")
@@ -634,7 +690,18 @@ def build() -> Path:
            "Los principales retos fueron la falta de máscaras, el tamaño muy reducido de la muestra, la "
            "heterogeneidad de intensidades, las lesiones que alteran el aspecto de la articulación, los vasos que "
            "la cruzan en los cortes anteriores y la dificultad de identificar la línea articular en los cortes "
-           "más posteriores.")
+           "más posteriores (Fig. 2).")
+    w.figure("fig_dataset.png", "Un corte central de cada uno de los nueve volúmenes (SIJ_k corresponde al paciente "
+             "Pk), tras la normalización. Se aprecian las diferencias de contraste y de anatomía y las lesiones "
+             "brillantes de edema (por ejemplo, P2 y P7).", COL_W_CM)
+    w.para("**Calidad de los datos.** El conjunto es pequeño y poco documentado, lo que condiciona todo el diseño: "
+           "(a) no trae máscaras ni metadatos (secuencia, equipo, espaciado, orientación o datos demográficos), "
+           "así que no es posible estratificar ni convertir medidas a milímetros; (b) las intensidades no están "
+           "calibradas entre volúmenes y el fondo ocupa entre el "
+           f"{pct_txt(zero_lo)} y el {pct_txt(zero_hi)} de los vóxeles, por lo que se normalizó cada volumen con "
+           "sus propios percentiles; (c) todos los pacientes tienen sacroileítis, de modo que la muestra no incluye "
+           "articulaciones sanas; y (d) los archivos no contienen información que identifique a los pacientes. No "
+           "se descartó ningún volumen ni corte.")
     w.h2("B. Preprocesamiento")
     w.para("Cada volumen se reconstruyó como un arreglo (cortes, alto, ancho), se recortó a los percentiles 0,5 y "
            "99,5 de su propia distribución de intensidades y se escaló a [0, 1]. También se exportó a NIfTI "
@@ -650,7 +717,7 @@ def build() -> Path:
            f"({fmt(boxes, 0) if boxes else PENDING} cajas en total) y se interpolaron linealmente en los cortes "
            "intermedios (103 cortes con indicación). Las mismas cajas se dieron a SAM y a MedSAM en su versión "
            "ViT-B (codificador *Vision Transformer* base), sin reentrenarlos, mediante la biblioteca *Transformers* "
-           "[18], umbralizando la probabilidad en 0,5. Se verificó que el preprocesamiento "
+           "[19], umbralizando la probabilidad en 0,5. Se verificó que el preprocesamiento "
            "coincidiera con el original de MedSAM: una de las versiones publicadas del modelo usa la normalización "
            "de ImageNet (el gran conjunto de imágenes naturales con que se preentrenan muchas redes) y pesos "
            "distintos, por lo que se usó la versión que reproduce el checkpoint oficial (escalado "
@@ -671,7 +738,7 @@ def build() -> Path:
            "correcciones se hicieron con apoyo de un asistente de inteligencia artificial (IA), sin validación de "
            "un radiólogo, por lo que la referencia debe entenderse como un *estándar de plata*." + review_sentence())
     w.h2("D. Modelo de segmentación")
-    w.para("Se usó una U-Net (Fig. 2a) con codificador ResNet18 (red residual de 18 capas) [5] "
+    w.para("Se usó una U-Net (Fig. 3a) con codificador ResNet18 (red residual de 18 capas) [5] "
            "preentrenado en ImageNet, implementada con "
            "*segmentation_models_pytorch* [6] y decodificador ligero (canales 128-64-32-16-16, "
            "12,5 M parámetros). La variante **2.5D** recibe los cortes z−1, z y z+1 como canales, lo que aporta "
@@ -683,7 +750,7 @@ def build() -> Path:
            "con pesos iguales: la primera estabiliza el inicio del entrenamiento y la segunda compensa el "
            "desbalance, ya que la articulación ocupa cerca del 1-2 % de cada corte. El aumento de datos "
            "[3] incluyó volteo horizontal, transformaciones afines (±10°, escala 0,9-1,1, "
-           "traslación ±5 %), cambios de brillo, contraste y gamma, y ruido gaussiano. La Tabla I resume la "
+           "traslación ±5 %), cambios de brillo, contraste y gamma, y ruido gaussiano. La Tabla II resume la "
            "configuración de entrenamiento.")
     w.figure("fig_model_deploy.png", "(a) U-Net 2.5D: tres cortes adyacentes forman los tres canales de entrada y "
              "la red predice la máscara del corte central. (b) Arquitectura de despliegue de la aplicación.", 15.0, wide=True)
@@ -698,17 +765,26 @@ def build() -> Path:
     w.para("La paciencia de 8 épocas equivale al doble de la paciencia del planificador, de modo que el modelo "
            "tiene al menos una reducción de la tasa de aprendizaje antes de detenerse; se eligió así porque el "
            "Dice de validación se calcula sobre un solo paciente y fluctúa entre épocas. De hecho, durante el "
-           "entrenamiento se observaron caídas bruscas y transitorias del Dice de validación (Fig. 5), por lo "
+           "entrenamiento se observaron caídas bruscas y transitorias del Dice de validación (Fig. 6), por lo "
            "que en lugar de reentrenar un modelo final a ciegas con los nueve pacientes se desplegó el ensamble "
            "de los tres modelos de la validación cruzada, cada uno seleccionado por parada temprana, como hace "
            "nnU-Net [7].")
+    w.para("**Ajuste de hiperparámetros.** Con nueve pacientes no es posible reservar datos para buscar "
+           "hiperparámetros sin sesgar la estimación del desempeño, de modo que no se hizo una búsqueda "
+           "sistemática: el optimizador, la tasa de aprendizaje, el tamaño de lote y el aumento de datos se fijaron "
+           "de antemano con valores habituales para una U-Net con codificador preentrenado y se mantuvieron iguales "
+           "en todas las particiones y variantes. El número de épocas lo decidió la parada temprana en el paciente "
+           "de validación de cada partición. Las decisiones de diseño sí se evaluaron de forma experimental y en "
+           "las mismas particiones: el contexto entre cortes (2D frente a 2.5D) y el preentrenamiento (ablación). "
+           "El umbral de decisión (0,5) y el postprocesado se fijaron antes de ver los resultados de prueba; la "
+           "sensibilidad al umbral se reporta en la sección IV-B solo como análisis.")
     w.h2("E. Validación y métricas")
     w.para("Se usó validación cruzada de tres particiones a nivel de paciente: en cada partición, tres pacientes "
            "se reservaron para prueba y, de los seis restantes, uno se usó para validación (parada temprana) y "
            "cinco para entrenamiento. Así, ningún corte de un paciente aparece a la vez en entrenamiento y prueba, "
            "y cada paciente se evalúa una vez con un modelo que no lo vio. Las particiones fueron idénticas para "
            "las variantes 2D y 2.5D, lo que permite una comparación pareada. Las métricas se calcularon por "
-           "volumen a la resolución original [17]: Dice (métrica principal), intersección sobre "
+           "volumen a la resolución original [18]: Dice (métrica principal), intersección sobre "
            "la unión (IoU), sensibilidad, precisión y HD95 en píxeles (promedio de los cortes con ambas máscaras), "
            "además del Dice por articulación y la exactitud para decidir qué cortes contienen la articulación. Se "
            "reportan la media y la desviación estándar (DE) entre pacientes, un intervalo de confianza (IC) del "
@@ -716,22 +792,47 @@ def build() -> Path:
            "contrastaron con la prueba de rangos con signo de Wilcoxon, con carácter exploratorio dado n = 9. Como "
            "ablación, se repitió la validación cruzada de la U-Net 2.5D sin el preentrenamiento en ImageNet, con "
            "las mismas particiones y el mismo presupuesto de épocas.")
+    w.para(f"La Tabla {roman(w.ntab + 1)} resume las principales decisiones de diseño y la característica del "
+           "problema o de los datos que las justifica.")
+    w.table(["Decisión", "Característica del problema o de los datos que la justifica"], [
+        ["Normalizar cada volumen con sus propios percentiles",
+         "Intensidades no calibradas y muy distintas entre volúmenes (máximos de 557 a 2891)"],
+        ["Anotar con cajas en cortes clave e interpolarlas",
+         "MedSAM se ajustó con cajas; pocas interacciones por volumen (las cajas superaron a un clic, sección IV-A)"],
+        ["Registrar las correcciones como operaciones", "Referencia reproducible y esfuerzo de anotación medible"],
+        ["Entrada 2.5D (cortes z−1, z, z+1)",
+         "Contexto entre cortes sin el costo de una red 3D, inviable con nueve volúmenes y solo CPU"],
+        ["Codificador ResNet18 preentrenado y decodificador ligero",
+         "Solo cinco pacientes de entrenamiento por partición; la ablación confirma el aporte (sección IV-B)"],
+        ["Pérdida BCE + Dice", "Fuerte desbalance: la articulación ocupa el 1-2 % de cada corte"],
+        ["Imágenes de 256 × 256", "Entrenamiento e inferencia en CPU en tiempos razonables"],
+        ["Validación cruzada por paciente (3 particiones)",
+         "Los cortes de un volumen están correlacionados; con n = 9 cada paciente debe usarse para prueba"],
+        ["Desplegar el ensamble de la validación cruzada",
+         "El Dice de validación es inestable entre épocas; evita entrenar un modelo final sin validación"],
+    ], "Decisiones de diseño y su justificación.", [6.3, 12.0], font=7.5, left_cols=(0, 1), wide=True)
     w.h2("F. Herramientas")
     w.para("Python 3.13, PyTorch 2.15 [15], Transformers 5.23, segmentation_models_pytorch 0.6, "
            "Albumentations 2.0, NumPy, SciPy, scikit-image, nibabel, matplotlib y Gradio 6 [1]. "
            "Todo se ejecutó en un portátil con CPU Intel Core Ultra 5 125H y 23 GB de RAM, sin GPU: MedSAM tardó "
-           "entre 7 y 16 s por corte y cada época de entrenamiento entre 30 y 60 s.")
+           "entre 7 y 16 s por corte y cada época de entrenamiento entre 30 y 60 s. La reproducibilidad se apoya en "
+           "un script numerado por etapa (Anexo B), semillas fijas, versiones de las bibliotecas fijadas, "
+           "verificación de los datos con SHA-256 y pruebas automáticas de la aplicación (pytest y Playwright).")
     w.h2("G. Despliegue")
-    w.para("El ensamble se integró en una aplicación web con Gradio (Fig. 2b). El usuario carga un volumen "
+    w.para("El ensamble se integró en una aplicación web con Gradio (Fig. 3b). El usuario carga un volumen "
            "(.raw del conjunto, NIfTI o una imagen 2D) o elige un ejemplo; el servidor normaliza el volumen, "
            "arma las entradas 2.5D, promedia las probabilidades de las tres U-Net, aplica el postprocesado y "
            "asigna cada componente a la articulación izquierda o derecha según su centroide. La interfaz, en "
-           "español, pensada para un usuario clínico y con la paleta institucional de la FSFB, sigue tres pasos "
-           "numerados (estudio, hallazgos y visor): resume los hallazgos en tarjetas (cortes con articulación, "
-           "tamaño de cada lado y confianza media de la red con un semáforo alta/media/baja), muestra cada corte "
-           "con la segmentación superpuesta (con control de opacidad) o con el mapa de probabilidad de la red, "
-           "grafica el área segmentada por corte, advierte cuando la geometría del volumen no coincide con la de "
-           "entrenamiento y permite descargar la máscara en NIfTI. Los pesos se guardan en media precisión (unos 25 MB por modelo) y la "
+           "español, con la paleta institucional de la FSFB y diseñada para usarse sin explicaciones ni "
+           "documentación externa, emplea lenguaje clínico (los detalles técnicos quedan en un apartado plegado) y "
+           "sigue tres pasos numerados (estudio, hallazgos y visor). Ofrece casos de ejemplo a un clic; resume el "
+           "resultado en una «lectura rápida» de una frase y en tarjetas (cortes con articulación, tamaño de cada "
+           "lado y confianza media del modelo con un semáforo alta/media/baja); muestra cada corte con la "
+           "articulación delimitada, con el mapa de confianza o sin marcas, junto con el detalle de ese corte; "
+           "señala los cortes de menor confianza; advierte cuando la geometría del volumen no coincide con la de "
+           "entrenamiento, y permite descargar un resumen en imagen y la máscara en NIfTI. Los archivos no "
+           "admitidos o dañados producen un mensaje claro en lugar de un error, comportamiento cubierto por "
+           "pruebas automáticas de las entradas y de la interfaz. Los pesos se guardan en media precisión (unos 25 MB por modelo) y la "
            "inferencia de un volumen de 20 cortes tarda unos 6 s en CPU, por lo que la aplicación funciona en un "
            "computador personal sin GPU: se ejecuta localmente con un solo comando (python app/app.py) o en un "
            "contenedor Docker, y se usa desde el navegador. La interfaz advierte "
@@ -767,7 +868,7 @@ def build() -> Path:
                "que cruza la articulación en cortes anteriores (paciente 5) o tejido blando en el extremo superior "
                "(paciente 9); y (iii) en los cortes más posteriores del paciente 5 la interfaz no era identificable "
                "y esos cortes se excluyeron. SAM, con las mismas cajas, produjo máscaras más delgadas y "
-               "fragmentadas que se adherían a lesiones brillantes o al ala ilíaca (Fig. 3).")
+               "fragmentadas que se adherían a lesiones brillantes o al ala ilíaca (Fig. 4).")
     else:
         w.para(f"{PENDING}: tabla de esfuerzo de corrección.")
     w.table(["Máscara", "Dice", "IoU", "Sensibilidad", "Precisión", "HD95 (px)"], rows,
@@ -833,7 +934,7 @@ def build() -> Path:
 
         w.para(f"La Tabla {roman(w.ntab + 1)} resume el desempeño en prueba. La U-Net 2.5D con postproceso obtuvo un Dice "
                f"medio de {pm(*d25)} ({ci_txt('25d')}) y la 2D de {pm(*d2)} ({ci_txt('2d')}). La 2.5D fue mejor en "
-               f"{int(t.pacientes_25d_mejor)} de 9 pacientes (Fig. 4), con una diferencia media de "
+               f"{int(t.pacientes_25d_mejor)} de 9 pacientes (Fig. 5), con una diferencia media de "
                f"{fmt(t.dif_media)} ({ci_txt('dif_25d_2d')}; Wilcoxon W = {fmt(t.wilcoxon_W, 1)}, "
                f"p = {fmt(t.p_valor)}). Por partición, "
                f"el Dice medio de la 2.5D fue {', '.join(fmt(v) for v in f25)}, lo que da una idea de la "
@@ -843,7 +944,7 @@ def build() -> Path:
                f"red detectó la articulación en casi todos los cortes de la referencia (sensibilidad "
                f"{fmt(c_sens[0])}), pero también la marcó en cortes que la referencia excluye (especificidad "
                f"{pm(*c_spec)}), sobre todo en los extremos anterior y posterior, donde el criterio de anotación es "
-               "más ambiguo." + pos_sentence() + " La Fig. 6 muestra los pacientes con mejor, mediano y peor Dice.")
+               "más ambiguo." + pos_sentence() + "")
         extra = []
         if R.abl is not None and R.abl_test is not None:
             a = R.abl_test.iloc[0]
@@ -878,20 +979,50 @@ def build() -> Path:
     w.table(["Modelo", "Dice", "IoU", "Sensibilidad", "Precisión", "HD95 (px)"], rows,
             "Desempeño en prueba (validación cruzada de 3 particiones por paciente; media ± DE de 9 pacientes, "
             "cada uno evaluado con el modelo que no lo vio).", [4.0, 2.5, 2.5, 2.5, 2.5, 2.5], wide=True)
+    # análisis de errores: casos representativos y error según la posición del corte
+    posf = TAB / "error_by_position_25d.csv"
+    if R.cv is not None and posf.exists():
+        pc = R.cv[(R.cv.modo == "2.5d") & (R.cv.variante == "post")].set_index("caso")
+        worst, over = pc["dice"].idxmin(), pc["corte_espec"].idxmin()
+        pname = lambda c: c.replace("SIJ_", "P")  # noqa: E731
+        worst_ops = int(eff.set_index("caso").loc[worst, "ops_manuales"]) if eff is not None else 0
+        w.para(f"**Análisis de errores.** La Tabla {roman(w.ntab + 1)} desglosa el error según la posición del corte "
+               "y la Fig. 7 muestra los pacientes con mejor, mediano y peor Dice. Se distinguen tres patrones. "
+               "(i) *Cortes de más*: la red marca la articulación en cortes anteriores y posteriores que la "
+               f"referencia excluye; es el error dominante en {pname(over)} (sensibilidad "
+               f"{fmt(pc.loc[over, 'sensibilidad'])}, precisión {fmt(pc.loc[over, 'precision'])} y especificidad por "
+               f"corte {fmt(pc.loc[over, 'corte_espec'])}). (ii) *Borde distinto*: en los cortes centrales la "
+               "predicción se ubica sobre la articulación, pero no coincide exactamente con el borde de la "
+               "referencia (Fig. 7), y en una estructura tan delgada esa diferencia basta para reducir el Dice. "
+               f"(iii) *Anatomía alterada*: el peor caso ({pname(worst)}, Dice {fmt(pc.loc[worst, 'dice'])}) "
+               + ("presenta edema extenso y fue también uno de los que más correcciones manuales necesitó en la "
+                  f"anotación ({worst_ops} operaciones)." if worst_ops > 0 else
+                  "muestra una anatomía menos típica que el resto.")
+               + " Los resultados por paciente están en el Anexo A.")
+        pos = pd.read_csv(posf).set_index("tercio")
+        prow = [[f"Tercio {t}", str(int(pos.loc[t, "cortes"])), fmt(pos.loc[t, "dice_medio"]),
+                 fmt(pos.loc[t, "dice_mediana"])] for t in ("anterior", "medio", "posterior")]
+        cap = "Dice por corte de la U-Net 2.5D según la posición dentro de la articulación."
+        if "fuera del rango" in pos.index:
+            fuera = f"{int(pos.loc['fuera del rango', 'vox_fuera']):,}".replace(",", ".")
+            cap += (f" En los {int(pos.loc['fuera del rango', 'cortes'])} cortes sin articulación en la referencia, "
+                    f"la red predijo en total {fuera} vóxeles.")
+        w.table(["Posición del corte", "Cortes", "Dice medio", "Dice mediana"], prow, cap, [3.0, 1.5, 2.0, 2.2])
     w.figure("fig_cv_dice.png", "Dice en prueba por paciente para la U-Net 2D (amarillo) y 2.5D (violeta); las "
              "líneas unen los resultados del mismo paciente.", 13.0)
     w.figure("fig_learning_curves.png", "Curvas de entrenamiento por partición: pérdida de entrenamiento y Dice "
              "de validación (el punto marca la época elegida por parada temprana).", 14.0)
     w.figure("fig_unet_examples.png", "Predicciones de la U-Net 2.5D (violeta) frente a la referencia (aqua) en "
-             "los pacientes con mejor, mediano y peor Dice, en el corte con mayor área de referencia.", 15.0, wide=True)
+             "los pacientes con mejor, mediano y peor Dice, en el corte con mayor área de referencia.", 13.0, wide=True)
     w.h2("C. Aplicación desplegada")
     # el párrafo va antes de la figura a todo el ancho para que el título no quede suelto antes del salto
-    w.para("La Fig. 7 muestra la aplicación, que procesa un volumen de unos 20 cortes en unos 6 s en CPU y se "
+    w.para("La Fig. 8 muestra la aplicación, que procesa un volumen de unos 20 cortes en unos 6 s en CPU y se "
            "ejecuta localmente o con Docker. El código completo, con la aplicación, los modelos y las instrucciones "
            "para reproducir cada etapa, está en https://github.com/YefranC/segmentacion-asi-rm.")
-    w.figure("fig_app.png", "Aplicación web: (1) carga del estudio, (2) hallazgos en tarjetas con el semáforo de "
-             "confianza de la red y (3) visor por corte con la segmentación superpuesta (azul claro: lado izquierdo, "
-             "coral: lado derecho de la imagen), opción de mapa de probabilidad y área segmentada por corte.", 10.0,
+    w.figure("fig_app.png", "Aplicación web: (1) carga del estudio o caso de ejemplo, (2) hallazgos con la lectura "
+             "rápida, el semáforo de confianza y las descargas, y (3) visor por corte con la articulación delimitada "
+             "(azul claro: lado izquierdo, coral: lado derecho de la imagen), el detalle del corte, las vistas y el "
+             "tamaño por corte.", 7.0,
              wide=True)
 
     # --- 4.4 cumplimiento de objetivos
@@ -927,64 +1058,106 @@ def build() -> Path:
     w.para(f"La Tabla {roman(w.ntab + 1)} contrasta los objetivos específicos planteados en la propuesta (Etapa 1) con "
            "los indicadores obtenidos.")
     w.table(["Objetivo", "Indicador", "Resultado", "Estado"], obj_rows,
-            "Cumplimiento de los objetivos específicos.", [4.0, 3.6, 8.6, 1.9], font=8, left_cols=(0, 1, 2), wide=True)
+            "Cumplimiento de los objetivos específicos.", [4.3, 3.9, 8.4, 1.7], font=7, left_cols=(0, 1, 2),
+            wide=True)
     w.columns(2)
 
     # --- 5. discusión
     w.h1("V. Discusión")
-    w.para("**Fortalezas.** El flujo produjo una referencia con poco esfuerzo humano: ocho cajas por volumen y "
-           "correcciones concentradas en pocos cortes. Registrar cada corrección como una operación hace la "
-           "referencia reproducible y auditable, y permite medir el aporte del asistente, algo que rara vez se "
-           "reporta. La U-Net resultante no necesita indicaciones, es compacta y funciona en CPU, pese a "
-           f"entrenarse con solo cinco pacientes por partición. {cmp_disc}")
-    w.para("**Debilidades.** La referencia no fue validada por un radiólogo y proviene de MedSAM corregido; la "
-           "U-Net aprende, por tanto, a reproducir ese estándar de plata y hereda sus sesgos, como el ancho "
-           f"variable de la banda entre pacientes. El Dice obtenido ({fmt(d25[0])}) es inferior al de Li et al. "
-           "[10] (0,82 a 0,85), aunque las tareas no son comparables: ese trabajo segmentó otra estructura "
-           "(metaplasia grasa) con un conjunto mucho mayor de dos centros y anotación radiológica, mientras que aquí "
-           "cada modelo se entrenó con cinco pacientes. Decidir en qué cortes empieza y termina la articulación es "
-           "subjetivo en los extremos, y es justamente allí donde se concentran los falsos positivos de la red, lo "
-           "que limita su precisión. Además, la comparación de SAM frente a MedSAM favorece a "
-           "MedSAM, porque la referencia se construyó a partir de sus máscaras. Nueve volúmenes de un solo "
-           "protocolo, todos con sacroileítis, no representan la variabilidad clínica; la falta de espaciado de "
-           "vóxel impide reportar volúmenes en mm³; y la reducción a 256 × 256 suaviza los bordes. Los resultados "
-           "deben leerse como una prueba de concepto y no como evidencia clínica.")
+    sens_d, prec_d = cv_stat("2.5d", "post", "sensibilidad")[0], cv_stat("2.5d", "post", "precision")[0]
+    spec_d = cv_stat("2.5d", "post", "corte_espec")[0]
+    gain = fmt(float(R.abl_test.iloc[0].dif_media)) if R.abl_test is not None else PENDING
+    w.para("**Interpretación de los resultados.** MedSAM guiado por cajas funcionó bien porque esa es la forma de "
+           "indicación con la que se ajustó; con un clic, que no formó parte de su ajuste, su salida se degrada por "
+           "completo, mientras que SAM, entrenado con ambos tipos de indicación, cae poco. La U-Net alcanzó un "
+           f"Dice moderado ({fmt(d25[0])}) por tres razones que se refuerzan. Primera, la estructura es delgada y "
+           "ocupa el 1-2 % del corte, de modo que un desplazamiento de uno o dos píxeles en el borde cambia una "
+           "fracción apreciable del solapamiento. Segunda, la referencia es un estándar de plata cuyo ancho de "
+           "banda varía entre pacientes, y ese ruido de anotación pone un techo al acuerdo que cualquier modelo "
+           f"puede alcanzar. Tercera, el error no se reparte de manera uniforme: la sensibilidad ({fmt(sens_d)}) "
+           f"supera a la precisión ({fmt(prec_d)}) y la especificidad por corte es {fmt(spec_d)}, es decir, la red "
+           "encuentra la articulación pero la prolonga a cortes que el criterio de anotación excluye, y el Dice es "
+           "menor en los tercios anterior y posterior (Tabla VII). El resultado describe, por tanto, un modelo que "
+           "localiza bien la articulación y falla sobre todo al decidir dónde empieza y dónde termina. "
+           f"{cmp_disc} Una explicación plausible es que, con 18 a 24 cortes por volumen, los cortes vecinos "
+           "difieren bastante entre sí y aportan poco contexto adicional. En cambio, el preentrenamiento fue "
+           f"determinante (+{gain} de Dice): cinco pacientes no bastan para aprender desde cero los rasgos "
+           "visuales básicos que el codificador ya trae de ImageNet.")
+    w.para("**Aportes.** El trabajo deja cuatro aportes: (1) un protocolo de anotación asistida en el que cada "
+           "corrección queda registrada como una operación, lo que hace la referencia reproducible y auditable y "
+           f"permite medir el esfuerzo (ocho cajas por volumen y correcciones en el {pct(sl_corr, sl_ref)} de los "
+           "cortes), algo que rara vez se reporta; (2) evidencia cuantitativa, en una anatomía no evaluada antes, de "
+           "que MedSAM supera a SAM cuando se guía con cajas y de que ambos empeoran con un clic; (3) una red "
+           "compacta que segmenta sin indicaciones y funciona en CPU pese a entrenarse con cinco pacientes por "
+           "partición; y (4) recursos abiertos: el código, el registro de correcciones, las máscaras de referencia "
+           "de los nueve volúmenes, que el conjunto original no incluye, y una aplicación para el usuario final.")
+    w.para("**Limitaciones y validez.** *Datos y sesgos.* Nueve volúmenes de un solo protocolo, todos con "
+           "sacroileítis y sin datos demográficos, no representan la variabilidad clínica; la falta de espaciado "
+           "de vóxel impide reportar volúmenes en mm³ y la reducción a 256 × 256 suaviza los bordes. *Validez "
+           "interna.* La referencia no fue validada por un radiólogo y proviene de MedSAM corregido con apoyo de "
+           "un asistente de IA; la U-Net aprende, por tanto, a reproducir ese estándar de plata y hereda sus "
+           "sesgos, como el ancho variable de la banda. Por la misma razón, la comparación de SAM frente a MedSAM "
+           "favorece a MedSAM. La parada temprana se decidió con un solo paciente de validación por partición, lo "
+           "que hace ruidosa la selección del modelo, y con n = 9 los intervalos de confianza son amplios y las "
+           "pruebas estadísticas solo exploratorias. *Validez externa y generalización.* No se evaluó en datos de "
+           "otros equipos ni en articulaciones sanas, y el ensamble desplegado ha visto a los nueve pacientes, de "
+           "modo que no existe una estimación independiente de su desempeño. El Dice obtenido "
+           f"({fmt(d25[0])}) es inferior al de Li et al. [10] (0,82 a 0,85), aunque las tareas no son comparables: "
+           "ese trabajo segmentó otra estructura con un conjunto mucho mayor, de dos centros y con anotación "
+           "radiológica. Los resultados deben leerse como una prueba de concepto y no como evidencia clínica.")
+    w.para("**Aplicaciones.** La región segmentada puede servir como región de interés para cuantificar edema "
+           "óseo o apoyar esquemas de puntuación por cuadrantes, y como anotación inicial que un radiólogo corrige "
+           "en lugar de dibujar desde cero, lo que aceleraría la anotación de la cohorte de la FSFB. El protocolo "
+           "de anotación asistida es además trasladable a otras estructuras para las que no existen máscaras "
+           "públicas.")
+    w.para("**Consideraciones éticas e interpretabilidad.** Los datos son públicos, con licencia CC BY 4.0, y no "
+           "contienen información que identifique a los pacientes. El principal riesgo ético es el uso fuera del "
+           "contexto validado: un contorno automático puede generar una confianza indebida (sesgo de "
+           "automatización), sobre todo porque el modelo no se ha probado en otros equipos, en articulaciones sanas "
+           "ni en poblaciones distintas, y la composición demográfica del conjunto se desconoce. Por eso la "
+           "aplicación se presenta como herramienta académica y no como dispositivo médico, aclara que delimita la "
+           "anatomía y no indica sacroileítis, y avisa cuando la geometría del estudio difiere de la de "
+           "entrenamiento; cualquier uso clínico exigiría validación con radiólogos y el trámite regulatorio "
+           "correspondiente. En cuanto a la interpretabilidad, la salida es directamente inspeccionable (un "
+           "contorno sobre la imagen) y se acompaña del mapa de probabilidad y de la confianza por corte, que "
+           "señalan dónde duda el modelo; esa confianza no se calibró, por lo que debe leerse como una señal "
+           "relativa. Por transparencia, el uso de IA en la anotación y en el desarrollo se declara al final del "
+           "documento, y cada corrección de las máscaras puede auditarse en el registro.")
     w.para("**Lecciones aprendidas.** Hay que verificar el preprocesamiento de los modelos publicados por terceros "
            "antes de usarlos, porque dos versiones con el mismo nombre pueden comportarse distinto. El tamaño de "
            "la caja condiciona la salida de MedSAM: cuando la articulación es ambigua, el modelo tiende a "
-           "rellenar la caja, y basta ajustarla para corregirlo."
-           + (" La forma de indicar también importa: con un clic en lugar de una caja la calidad de las máscaras "
-              "cae, sobre todo con MedSAM." if (mb is not None and mc is not None and mb - mc > 0.2) else "")
-           + " Con pocos pacientes, las particiones por "
+           "rellenar la caja, y basta ajustarla para corregirlo. Con pocos pacientes, las particiones por "
            "paciente y los resultados por partición evitan conclusiones optimistas, y trabajar solo con CPU "
            "obliga a priorizar modelos ligeros y resoluciones moderadas.")
 
     # --- 6. conclusiones
     w.h1("VI. Conclusiones y trabajo futuro")
     w.para("Se construyó un flujo completo y abierto para segmentar la región periarticular de la ASI en RM a "
-           "partir de datos públicos sin máscaras. MedSAM, guiado con cajas, resultó un asistente de anotación "
-           "útil: con pocas cajas produjo máscaras que en la mayoría de los cortes cumplían el criterio, y sus "
-           "fallas siguieron "
-           "patrones identificables y fáciles de corregir. Con las referencias corregidas, una U-Net 2.5D "
-           f"compacta alcanzó un Dice de {fmt(d25[0])} en validación cruzada por paciente, sin necesitar "
-           f"indicaciones del usuario ({cmp_concl}), y se desplegó en una aplicación web utilizable por un "
-           "usuario final."
-           + (f" Respecto de los objetivos de negocio, la anotación asistida redujo el trabajo a {inter} "
-              f"interacciones frente a {n_contours} contornos manuales y dejó una región de interés estandarizada "
-              "y un procedimiento reproducible, listos para evaluarse con la cohorte de la FSFB." if inter and n_contours
-              else "")
-           + " En la "
-           "práctica, la región segmentada puede servir como paso previo para cuantificar edema óseo, apoyar "
-           "esquemas de puntuación por cuadrantes o acelerar la anotación de nuevas cohortes.")
-    w.para("Como trabajo futuro se propone: (i) que un radiólogo de la FSFB revise una muestra de las máscaras "
-           "para estimar la calidad de la referencia; (ii) evaluar el modelo, sin reentrenarlo, en la cohorte "
-           "independiente de la FSFB para medir su generalización a otros equipos y protocolos; (iii) ajustar "
-           "MedSAM con las máscaras corregidas o usar modelos con propagación entre cortes para reducir aún más "
-           "las indicaciones; (iv) comparar con nnU-Net y con resoluciones mayores usando GPU; y (v) añadir la "
-           "detección de edema dentro de la región segmentada.")
+           "partir de datos públicos sin máscaras. Respecto de los objetivos planteados: se prepararon y "
+           "verificaron los nueve volúmenes (i); MedSAM, guiado con cajas, resultó un asistente de anotación útil "
+           f"(Dice inicial de {fmt(med_d[0])} frente a {fmt(sam_d[0])} de SAM) y las cajas superaron a un clic (ii); "
+           + (f"la referencia se obtuvo con {inter} interacciones frente a {n_contours} contornos manuales, "
+              f"corrigiendo el {pct(sl_corr, sl_ref)} de los cortes (iii); " if inter and n_contours else "")
+           + f"con ella, una U-Net 2.5D compacta alcanzó un Dice de {fmt(d25[0])} en validación cruzada por "
+           f"paciente, sin indicaciones del usuario ({cmp_concl}) (iv y v); y el modelo se desplegó en una "
+           "aplicación utilizable por un usuario final, dentro de un pipeline reproducible (vi). La validación "
+           "externa con la FSFB (vii) no pudo realizarse. El hallazgo central es doble: los modelos fundacionales "
+           "reducen el costo de anotar, aunque no eliminan la revisión humana, y con esa referencia una red "
+           "pequeña aprende a localizar la articulación, pero todavía no a delimitar con precisión sus extremos.")
+    w.para("Las líneas de trabajo futuro se desprenden de las limitaciones identificadas: (1) *referencia sin "
+           "validar*: que un radiólogo de la FSFB revise una muestra de las máscaras y medir el acuerdo entre "
+           "observadores; (2) *sin validación externa*: evaluar el modelo, sin reentrenarlo, en la cohorte de la "
+           "FSFB, para lo cual la aplicación deberá leer DICOM y usar el espaciado real; (3) *errores en los "
+           "extremos de la articulación*: fijar un criterio explícito de inicio y fin y añadir una salida que "
+           "decida qué cortes contienen la articulación; (4) *muestra pequeña y selección ruidosa del modelo*: "
+           "ampliar el conjunto con casos anotados con este mismo flujo, usar más de un paciente de validación y "
+           "comparar con nnU-Net [7] y con resoluciones mayores en GPU; (5) *esfuerzo de anotación*: ajustar "
+           "MedSAM con las máscaras corregidas o propagar la indicación entre cortes con modelos como SAM 2 [16]; "
+           "(6) *confianza sin calibrar*: calibrar las probabilidades del modelo; y (7) *alcance clínico*: añadir "
+           "la detección de edema dentro de la región segmentada.")
 
     # --- referencias (estilo IEEE; la plantilla del curso pide ordenarlas alfabéticamente por autor, y las citas
-    # del texto usan esta numeración: [1] Abid ... [18] Wolf)
+    # del texto usan esta numeración: [1] Abid ... [20] Zhao)
     w.h1("Referencias")
     refs = [
         "A. Abid, A. Abdalla, A. Abid, D. Khan, A. Alfozan y J. Zou, “Gradio: Hassle-free sharing and testing of "
@@ -1025,6 +1198,8 @@ def build() -> Path:
         "doi: 10.1109/3DV.2016.79.",
         "A. Paszke, S. Gross, F. Massa *et al.*, “PyTorch: An imperative style, high-performance deep learning "
         "library,” en *Advances in Neural Information Processing Systems 32*, 2019, pp. 8024–8035.",
+        "N. Ravi, V. Gabeur, Y.-T. Hu, R. Hu, C. Ryali, T. Ma *et al.*, “SAM 2: Segment anything in images and "
+        "videos,” *arXiv:2408.00714*, 2024.",
         "O. Ronneberger, P. Fischer y T. Brox, “U-Net: Convolutional networks for biomedical image segmentation,” "
         "en *Medical Image Computing and Computer-Assisted Intervention (MICCAI)*, Springer, 2015, pp. 234–241, "
         "doi: 10.1007/978-3-319-24574-4_28.",
@@ -1033,12 +1208,66 @@ def build() -> Path:
         "T. Wolf, L. Debut, V. Sanh *et al.*, “Transformers: State-of-the-art natural language processing,” en "
         "*Proc. 2020 Conf. Empirical Methods in Natural Language Processing: System Demonstrations*, 2020, "
         "pp. 38–45, doi: 10.18653/v1/2020.emnlp-demos.6.",
+        "S. S. Zhao, B. Pittam, N. L. Harrison, A. E. Ahmed, N. J. Goodson y D. M. Hughes, “Systematic review and "
+        "meta-analysis of diagnostic delay in axial spondyloarthritis,” *Rheumatology*, vol. 60, no. 4, "
+        "pp. 1620–1628, 2021, doi: 10.1093/rheumatology/keaa807.",
     ]
     for i, ref in enumerate(refs, 1):
         p = w.para(f"[{i}]\t{ref}", indent=False, size=8, after=1, align=WD_ALIGN_PARAGRAPH.LEFT)
         p.paragraph_format.left_indent = Cm(0.6)
         p.paragraph_format.first_line_indent = Cm(-0.6)
         p.paragraph_format.tab_stops.add_tab_stop(Cm(0.6))
+
+    # --- declaración de uso de IAG y anexos: empiezan en página nueva y no cuentan para el límite de 12 páginas
+    w.doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
+    w.h1("Declaración de uso de inteligencia artificial generativa")
+    w.para("Los autores usaron un asistente de IA generativa ([[Claude, de Anthropic]]) como apoyo en tres "
+           "tareas: (a) la programación del pipeline, de las pruebas automáticas y de la aplicación; (b) la "
+           "inspección visual de las máscaras iniciales y la propuesta de correcciones, que quedaron registradas "
+           "en un archivo reproducible (sección III-C); y (c) la redacción, la revisión de estilo y el formato de "
+           "este documento y de la presentación. Las cifras del artículo se toman directamente de las tablas de "
+           "resultados que produce el pipeline. No se usó IA generativa para producir datos ni resultados "
+           "experimentales; las máscaras iniciales de SAM y MedSAM son el objeto de estudio y se describen como "
+           "tal. [[Los autores revisaron el código, los resultados y el texto, y asumen la responsabilidad del "
+           "contenido.]]")
+
+    w.columns(1)
+    w.h1("Anexo A. Resultados por paciente")
+    if R.cv is not None and eff is not None:
+        post = R.cv[R.cv.variante == "post"]
+        d25c = post[post.modo == "2.5d"].set_index("caso")
+        d2c = post[post.modo == "2d"].set_index("caso")
+        effc = eff.set_index("caso")
+        arows = []
+        for c in sorted(d25c.index, key=lambda v: int(v.split("_")[1])):
+            arows.append([c.replace("SIJ_", "P"), str(int(d25c.loc[c, "fold"]) + 1), str(int(effc.loc[c, "cortes"])),
+                          str(int(effc.loc[c, "cortes_con_ASI"])), str(int(effc.loc[c, "ops_manuales"])),
+                          fmt(d2c.loc[c, "dice"]) if c in d2c.index else "—", fmt(d25c.loc[c, "dice"]),
+                          fmt(d25c.loc[c, "sensibilidad"]), fmt(d25c.loc[c, "precision"]),
+                          fmt(d25c.loc[c, "hd95_px"], 1), fmt(d25c.loc[c, "corte_espec"])])
+        w.table(["Paciente", "Partición de prueba", "Cortes", "Cortes con ASI (referencia)", "Correcciones manuales",
+                 "Dice 2D", "Dice 2.5D", "Sensibilidad 2.5D", "Precisión 2.5D", "HD95 2.5D (px)",
+                 "Especificidad por corte 2.5D"], arows,
+                "Anotación y desempeño en prueba por paciente (con postproceso).",
+                [1.4, 1.6, 1.2, 2.0, 1.9, 1.4, 1.5, 1.9, 1.7, 1.7, 2.0], font=7.5, wide=True)
+
+    w.h1("Anexo B. Reproducibilidad")
+    w.para("El repositorio (https://github.com/YefranC/segmentacion-asi-rm) contiene un script por etapa; la "
+           f"Tabla {roman(w.ntab + 1)} indica qué produce cada uno. El entorno se instala con el archivo "
+           "requirements.txt (versiones fijadas) y los datos se descargan del repositorio público original.")
+    w.table(["Etapa", "Script", "Resultado"], [
+        ["Datos", "scripts/01_download_data.py", "Nueve volúmenes .raw verificados con SHA-256"],
+        ["Preprocesamiento", "scripts/02_prepare_volumes.py", "Volúmenes normalizados, NIfTI y estadísticas"],
+        ["Máscaras iniciales", "scripts/03_generate_initial_masks.py", "Máscaras de SAM y MedSAM a partir de las cajas"],
+        ["Referencia", "scripts/04_build_reference_masks.py", "Máscaras corregidas y esfuerzo de anotación"],
+        ["Cajas frente a clic", "scripts/04b_prompt_comparison.py", "Comparación de tipos de indicación"],
+        ["Entrenamiento", "scripts/05_train_cv.py", "Validación cruzada por paciente (2D, 2.5D y ablación)"],
+        ["Modelo de despliegue", "scripts/06_train_final.py", "Ensamble de la validación cruzada"],
+        ["Análisis", "scripts/07_make_figures.py", "Figuras, intervalos de confianza y pruebas estadísticas"],
+        ["Aplicación", "app/app.py", "Interfaz web local (también con Docker)"],
+        ["Pruebas", "tests/ y scripts/tools/test_app_ui.py", "Entradas, coherencia con el pipeline e interfaz"],
+        ["Artículo", "docs/articulo/build_article.py", "Este documento, con las cifras de las tablas de resultados"],
+    ], "Scripts del pipeline.", [3.0, 6.0, 9.0], font=7.5, left_cols=(0, 1, 2), wide=True)
 
     return w.save()
 

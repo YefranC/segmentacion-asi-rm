@@ -1,4 +1,4 @@
-"""Genera la presentación (10 min) en .pptx con las cifras de results/tables.
+"""Genera la presentación (12 min según la rúbrica) en .pptx con las cifras de results/tables.
 
 Uso:  python docs/presentacion/build_slides.py  ->  docs/presentacion/ADL_202620_Presentacion_Grupo09.pptx
 """
@@ -413,10 +413,10 @@ def build():
     title(s, "Aplicación para el usuario final", "Gradio · ejecución local · Docker")
     demo = FIG / "app_demo.gif"  # animación de respaldo (PowerPoint la reproduce en modo presentación)
     picture(s, demo if demo.exists() else FIG / "fig_app.png", 0.6, 1.7, h=5.1, name="App (demo animada)")
-    steps = [("Cargar", "volumen .raw, NIfTI o imagen, o un ejemplo"),
-             ("Segmentar", "ensamble de 3 U-Net 2.5D, ~6 s por volumen en CPU"),
-             ("Revisar", "hallazgos con semáforo de confianza y visor por corte"),
-             ("Descargar", "máscara NIfTI con izquierda/derecha")]
+    steps = [("Cargar", "estudio NIfTI, .raw o imagen, o un caso de ejemplo"),
+             ("Analizar", "ensamble de 3 U-Net 2.5D, ~6 s por volumen en CPU"),
+             ("Revisar", "lectura rápida, semáforo de confianza y visor por corte"),
+             ("Descargar", "resumen en imagen y máscara NIfTI")]
     for i, (h, b) in enumerate(steps):
         y = 1.9 + i * 1.05
         circle_num(s, 8.85, y, i + 1, color=AQUA)
@@ -425,10 +425,11 @@ def build():
     text(s, 8.85, 6.25, 4.2, 0.5, "github.com/YefranC/segmentacion-asi-rm", size=12, color=INDIGO)
     footer(s, 8)
     notes(s, "La aplicación está pensada para un médico, con la paleta de la Fundación Santa Fe: carga el estudio "
-             "o elige un ejemplo, pulsa Segmentar y en unos segundos ve los hallazgos en tarjetas (cortes con "
-             "articulación, tamaño de cada lado y un semáforo con la confianza de la red) y cada corte con la "
-             "articulación delimitada; puede ver el mapa de probabilidad para saber dónde duda la red y descargar "
-             "la máscara. "
+             "o pulsa un caso de ejemplo, y en unos segundos ve una lectura rápida en una frase, los hallazgos en "
+             "tarjetas (cortes con articulación, tamaño de cada lado y un semáforo con la confianza del modelo) y "
+             "cada corte con la articulación delimitada; puede ver el mapa de confianza para saber dónde duda el "
+             "modelo y descargar un resumen en imagen. La interfaz usa lenguaje clínico y se entiende sin "
+             "explicaciones; si se carga un archivo que no sirve, lo dice con claridad. "
              "[Aquí hacemos la demo en vivo desde el portátil; si algo falla, la animación de esta diapositiva muestra "
              "la app funcionando.] Corre en cualquier computador sin GPU con un solo comando, o con Docker, y el "
              "código completo está en GitHub.")
